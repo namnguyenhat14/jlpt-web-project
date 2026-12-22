@@ -229,87 +229,93 @@
       margin-top: -4px;
     }
   
-    /* === UI comfort tweaks: larger type, wider layout, softer whites === */
-    body { font-size: 1.0625rem; }
-    .text-xs { font-size: 0.82rem; }
-    .text-sm { font-size: 0.96rem; }
-    .text-base { font-size: 1.08rem; }
-    .text-\[10px\] { font-size: 0.75rem; }
-    .text-\[11px\] { font-size: 0.8rem; }
+    /* === Balanced type scale (slightly above original) + softer whites === */
+    body { font-size: 1.02rem; }
+    .text-xs { font-size: 0.78rem; }
+    .text-sm { font-size: 0.9rem; }
+    .text-base { font-size: 1.02rem; }
+    .text-lg { font-size: 1.12rem; }
+    .text-xl { font-size: 1.25rem; }
+    .text-2xl { font-size: 1.45rem; }
+    .text-3xl { font-size: 1.8rem; }
+    .text-4xl { font-size: 2.2rem; }
+    .text-5xl { font-size: 2.7rem; }
+    .text-\[10px\] { font-size: 0.72rem; }
+    .text-\[11px\] { font-size: 0.78rem; }
 
     /* Wider containers: use the screen instead of floating in it */
-    .max-w-5xl { max-width: 1200px; }
-    .max-w-4xl { max-width: 1100px; }
-    .max-w-6xl { max-width: 1240px; }
-    #active-session-card, #empty-session-banner { max-width: 1120px; }
+    .max-w-5xl { max-width: 1150px; }
+    .max-w-4xl { max-width: 1050px; }
+    .max-w-6xl { max-width: 1200px; }
+    #active-session-card, #empty-session-banner { max-width: 1080px; }
     #practice-standard-main {
-      max-width: 1180px;
+      max-width: 1080px;
       padding-left: clamp(1rem, 3vw, 2rem);
       padding-right: clamp(1rem, 3vw, 2rem);
-      padding-top: clamp(1.5rem, 4vh, 3rem);
-      padding-bottom: clamp(2rem, 5vh, 3.5rem);
+      padding-top: clamp(1.25rem, 3.5vh, 2.5rem);
+      padding-bottom: clamp(1.75rem, 4vh, 3rem);
     }
-    #books-grid { gap: clamp(1rem, 2.5vw, 1.9rem); }
+    #books-grid { gap: clamp(1rem, 2.2vw, 1.6rem); }
 
-    /* Quiz: big question, big choices, generous targets */
+    /* Quiz */
     #question-prompt-card {
       background-color: #F8FAFD;
-      padding: clamp(1.6rem, 3.5vw, 2.6rem);
-      margin-bottom: 1.15rem;
-      border-radius: 1.35rem;
+      padding: clamp(1.25rem, 2.8vw, 2rem);
+      margin-bottom: 1rem;
+      border-radius: 1.25rem;
       box-shadow: 0 6px 20px rgba(25, 43, 82, 0.07);
     }
-    #question-instruction { font-size: 0.95rem; margin-bottom: 0.35rem; }
+    #question-instruction { font-size: 0.9rem; margin-bottom: 0.35rem; }
     #question-prompt {
-      font-size: clamp(1.45rem, 2.7vw, 1.95rem);
-      line-height: 1.65;
+      font-size: clamp(1.18rem, 2vw, 1.32rem);
+      line-height: 1.7;
     }
     #question-counter-badge, #question-source-badge {
-      font-size: 0.88rem; padding: 0.38rem 1rem;
+      font-size: 0.82rem; padding: 0.32rem 0.9rem;
     }
     #question-options.space-y-2\.5 {
-      display: flex; flex-direction: column; gap: 0.95rem; margin-bottom: 1.25rem;
+      display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.1rem;
     }
     #question-options.space-y-2\.5 > * { margin-top: 0; }
     #question-options button {
-      padding: 1.15rem 1.45rem;
-      min-height: 4.4rem;
-      border-radius: 1.05rem;
+      padding: 0.95rem 1.25rem;
+      min-height: 3.8rem;
+      border-radius: 1rem;
       box-shadow: 0 3px 12px rgba(25, 43, 82, 0.05);
     }
     #question-options button.bg-shiro { background-color: #F6F9FD; }
     #question-options button.bg-shiro:hover { background-color: #EDF3FA; }
     #question-options button .font-serifJp {
-      font-size: clamp(1.12rem, 1.9vw, 1.32rem);
+      font-size: clamp(1.02rem, 1.5vw, 1.1rem);
       line-height: 1.55;
     }
     #question-options button > div > span:first-child {
-      width: 2.3rem; height: 2.3rem; font-size: 1rem; border-radius: 0.7rem;
+      width: 2.05rem; height: 2.05rem; font-size: 0.95rem; border-radius: 0.65rem;
     }
-    #explanation-box { padding: clamp(1.4rem, 3vw, 2.1rem); border-radius: 1.35rem; }
-    #explanation-translation, #explanation-detail { font-size: 1.06rem; line-height: 1.85; }
-    #explanation-verdict { font-size: 0.92rem; }
-    #explanation-box button { font-size: 1rem; padding: 0.7rem 1.6rem; }
-    #practice-header-lesson { font-size: 1.02rem; }
-    #practice-header-book { font-size: 0.78rem; }
+    #explanation-box { padding: clamp(1.15rem, 2.5vw, 1.7rem); border-radius: 1.25rem; }
+    #explanation-translation, #explanation-detail { font-size: 1rem; line-height: 1.8; }
+    #explanation-verdict { font-size: 0.88rem; }
+    #explanation-box button { font-size: 0.95rem; padding: 0.65rem 1.4rem; }
+    #practice-header-lesson { font-size: 0.98rem; }
+    #practice-header-book { font-size: 0.74rem; }
 
-    /* Reading workspace */
-    #reading-passage-body { font-size: 1.16rem; line-height: 2.05; }
-    #reading-q-prompt { font-size: 1.32rem; line-height: 1.7; }
-    #reading-q-options button { padding: 1rem 1.25rem; font-size: 1.08rem; }
-    #reading-explanation-detail { font-size: 1rem; line-height: 1.85; }
+    /* Reading: passage 1.125rem (JS default 18px) vs question 1.25rem bold — close */
+    #reading-passage-body { font-size: 1.125rem; line-height: 2; }
+    #reading-q-prompt { font-size: 1.25rem; line-height: 1.65; }
+    #reading-q-options button { padding: 0.85rem 1.1rem; font-size: 1.05rem; }
+    #reading-explanation-detail { font-size: 1rem; line-height: 1.8; }
 
     /* Anki */
-    #anki-stage .text-4xl { font-size: clamp(2.9rem, 6vw, 4rem); }
-    #anki-stage .text-3xl { font-size: clamp(2.3rem, 5vw, 3.1rem); }
-    #anki-quiz-options button { padding: 1.15rem 1.3rem; font-size: 1.08rem; }
-    #anki-typing-input { font-size: 1.05rem; padding: 0.95rem 1.15rem; }
+    #anki-stage .text-4xl { font-size: clamp(2.6rem, 5vw, 3.2rem); }
+    #anki-stage .text-3xl { font-size: clamp(2.1rem, 4vw, 2.6rem); }
+    #anki-quiz-options button { padding: 1rem 1.15rem; font-size: 1.05rem; }
+    #anki-typing-input { font-size: 1rem; padding: 0.85rem 1.05rem; }
 
     /* Auth modal */
-    #auth-modal > div { max-width: 26.5rem; padding: 2rem; background-color: #F8FAFD; }
-    #auth-modal h3 { font-size: 1.45rem; }
-    #auth-modal input { font-size: 1rem; padding: 0.85rem 1.05rem; }
-    #auth-submit { font-size: 1rem; padding: 0.85rem; }
+    #auth-modal > div { max-width: 25.5rem; padding: 1.75rem; background-color: #F8FAFD; }
+    #auth-modal h3 { font-size: 1.3rem; }
+    #auth-modal input { font-size: 0.98rem; padding: 0.8rem 1rem; }
+    #auth-submit { font-size: 0.98rem; padding: 0.8rem; }
 
     @media (min-width: 640px) {
       header nav button { padding-top: 0.5rem; padding-bottom: 0.5rem; }
@@ -967,7 +973,7 @@
       selectedOptionIndex: null,
       activeTheoryTab: 'grammar',
       // Reading state
-      readingFontSize: 16,
+      readingFontSize: 18,
       showReadingFurigana: true,
       showReadingKeywords: false,
       mobileReadingTab: 'passage',
