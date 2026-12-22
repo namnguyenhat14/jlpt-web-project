@@ -314,6 +314,13 @@
     #explanation-verdict { font-size: 0.88rem; }
     #explanation-box button { font-size: 0.95rem; padding: 0.65rem 1.4rem; }
     #practice-header-lesson { font-size: 0.98rem; }
+    /* Practice header: lesson dropdown + ☰ + theme form one centered cluster
+       with small gaps (justify-between pushed the buttons to the far edge).
+       Auto margins center the cluster; on mobile they collapse and the
+       dropdown truncates instead of overflowing. */
+    #practice-view header > div { justify-content: flex-start; gap: 0.5rem; }
+    #lesson-dropdown-container { flex: 0 1 28rem; margin-left: auto; min-width: 0; }
+    #practice-view .theme-toggle-btn { margin-right: auto; }
     #practice-header-book { font-size: 0.74rem; }
 
     /* Reading: passage default 17px (~normal text), user-adjustable 14-28px
@@ -2576,8 +2583,8 @@
                 </div>
                 <div class="my-auto">
                   <div class="text-2xl font-bold text-ai mb-1">${card.word} <span class="text-base font-medium text-hai">（${card.reading}）</span></div>
-                  <div class="text-lg font-bold text-sumi mb-1">${card.meaning}</div>${card.hanViet ? `<div class="text-sm font-bold text-ai mb-3">漢越：${card.hanViet}</div>` : '<div class="mb-3"></div>'}${card.formationVi ? `<div class="text-sm text-hai mb-2">${card.formationVi}</div>` : ''}
-                  <div class="text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 passage-text">${card.fullExample}${card.exampleVi ? `<span class="block text-hai mt-1.5">${card.exampleVi}</span>` : ''}</div>${card.noteVi ? `<div class="text-xs text-hai leading-relaxed mt-3 text-left">${card.noteVi}</div>` : ''}
+                  ${card.sensesVi && card.sensesVi.length > 1 ? `<div class="text-left mb-1"><div class="text-[10px] font-bold uppercase tracking-[0.18em] text-hai mb-1">${currentLang === 'vi' ? 'Nghĩa' : '意味'}</div><ol class="list-decimal pl-5 space-y-1 text-base font-bold text-sumi">${card.sensesVi.map(s => `<li>${s}</li>`).join('')}</ol></div>` : `<div class="text-lg font-bold text-sumi mb-1">${card.meaning}</div>`}${card.hanViet ? `<div class="text-sm font-bold text-ai mb-3">${currentLang === 'vi' ? 'Hán Việt' : '漢越'}：${card.hanViet}</div>` : '<div class="mb-3"></div>'}${card.formationVi ? `<div class="text-sm text-hai mb-2">${card.formationVi}</div>` : ''}
+                  ${card.examples && card.examples.length ? `<div class="text-left"><div class="text-[10px] font-bold uppercase tracking-[0.18em] text-hai mb-1.5">${currentLang === 'vi' ? 'Ví dụ' : '例文'}</div><div class="space-y-2">${card.examples.map(ex => `<div class="text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 passage-text">${ex.jp}<span class="block text-hai mt-1.5">${ex.vi}</span></div>`).join('')}</div></div>` : `<div class="text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 passage-text">${card.fullExample}${card.exampleVi ? `<span class="block text-hai mt-1.5">${card.exampleVi}</span>` : ''}</div>`}${card.noteVi ? `<div class="text-xs text-hai leading-relaxed mt-3 text-left">${card.noteVi}</div>` : ''}
                 </div>
               </div>
             </div>

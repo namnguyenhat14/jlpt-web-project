@@ -14,6 +14,48 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt = s => esc(s).replace(/【([^】]+)】/g, '<strong class="underline decoration-sakura decoration-2 underline-offset-4">$1</strong>').replace(/\n/g, '<br>');
 
+  /* ---------- UI language (follows index.html JP/VI toggle) ---------- */
+  const lang = () => (typeof currentLang !== 'undefined' && currentLang === 'vi') ? 'vi' : 'jp';
+  const I18N = {
+    jp: { reviewWrong:'間違えた問題', login:'ログイン', register:'新規登録', logout:'ログアウト',
+      authSub:'ログインすると進捗が全デバイスで保存されます。ユーザー名とパスワードだけです。',
+      username:'ユーザー名', password:'パスワード（6文字以上）',
+      noAccount:'アカウントがありませんか？新規登録', hasAccount:'アカウントをお持ちですか？ログイン',
+      hello:'こんにちは', account:'アカウント', loadFail:'データを読み込めませんでした。',
+      noWrong:'復習する間違いがまだありません。', answer:'答え：',
+      badUsername:'ユーザー名：3〜30文字、英小文字・数字・._- のみ',
+      shortPassword:'パスワードは6文字以上です。',
+      badLogin:'ユーザー名またはパスワードが違います。',
+      confirmEmail:'登録できましたが入れません：Supabaseで「Confirm email」をオフにしてください。',
+      noSupabase:'Supabaseが未設定です（config.js）。',
+      panelKicker:'このレッスンの語彙・文法', panelTitle:'語彙・文法',
+      search:'検索…', loading:'読み込み中…', loadError:'データを読み込めませんでした。',
+      vocab:'語彙', grammar:'文法', onScreen:'表示中', backToList:'一覧に戻る',
+      meaning:'意味', formation:'接続', example:'例文', note:'注意',
+      meaningExample:'意味・例', explanation:'解説', source:'出典', hanViet:'漢越',
+      emptyLesson:'このレッスンの語彙・文法が見つかりませんでした。',
+      emptySearch:'検索に一致する項目がありません。', close:'閉じる' },
+    vi: { reviewWrong:'Ôn câu sai', login:'Đăng nhập', register:'Đăng ký', logout:'Đăng xuất',
+      authSub:'Đăng nhập để lưu tiến trình trên mọi thiết bị. Chỉ cần tên đăng nhập + mật khẩu.',
+      username:'Tên đăng nhập', password:'Mật khẩu (tối thiểu 6 ký tự)',
+      noAccount:'Chưa có tài khoản? Đăng ký', hasAccount:'Đã có tài khoản? Đăng nhập',
+      hello:'Xin chào', account:'Tài khoản', loadFail:'Không tải được dữ liệu sách.',
+      noWrong:'Chưa có câu sai nào để ôn.', answer:'Đáp án: ',
+      badUsername:'Tên đăng nhập: 3–30 ký tự, chỉ chữ thường/số/._-',
+      shortPassword:'Mật khẩu tối thiểu 6 ký tự.',
+      badLogin:'Sai tên đăng nhập hoặc mật khẩu.',
+      confirmEmail:'Đăng ký xong nhưng chưa vào được: hãy tắt "Confirm email" trong Supabase.',
+      noSupabase:'Chưa cấu hình Supabase (config.js).',
+      panelKicker:'Từ vựng・Ngữ pháp của bài này', panelTitle:'Từ vựng・Ngữ pháp',
+      search:'Tìm từ・mẫu…', loading:'Đang tải…', loadError:'Không tải được dữ liệu.',
+      vocab:'Từ vựng', grammar:'Ngữ pháp', onScreen:'Đang hiển thị', backToList:'Quay lại danh sách',
+      meaning:'Nghĩa', formation:'Cách nối', example:'Ví dụ', note:'Lưu ý',
+      meaningExample:'Nghĩa・Ví dụ', explanation:'Giải thích', source:'Nguồn', hanViet:'Hán Việt',
+      emptyLesson:'Không tìm thấy từ vựng / mẫu ngữ pháp cho bài này.',
+      emptySearch:'Không có mục nào khớp tìm kiếm.', close:'Đóng' }
+  };
+  const tr = k => I18N[lang()][k] || k;
+
   function saveLocal() { try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); } catch (e) {} }
   async function syncRow(itemId) {
     if (!sb || !user) return;
@@ -44,7 +86,7 @@
                  translation: q.translationVi || '',
                  explanation: [q.explanationVi,
                                q.explanation && q.explanation !== q.explanationVi ? q.explanation : '']
-                   .filter(Boolean).join('\n\n') || ('Đáp án: ' + (q.answerText || '')),
+                   .filter(Boolean).join('\n\n') || (tr('answer') + (q.answerText || '')),
                  instructionVi: q.type || '' };
       });
     });
@@ -75,10 +117,10 @@
     try {
       if (opts.mode === 'random_all' || opts.mode === 'wrong') { for (const b of booksData) await loadBook(b.id); }
       else if (opts.bookId) await loadBook(opts.bookId);
-    } catch (e) { showToast('Không tải được dữ liệu sách.'); return; }
+    } catch (e) { showToast(tr('loadFail')); return; }
     if (opts.mode === 'wrong') {
       const wrongIds = Object.keys(progress).filter(id => !progress[id].correct);
-      if (!wrongIds.length) { showToast('Chưa có câu sai nào để ôn.'); return; }
+      if (!wrongIds.length) { showToast(tr('noWrong')); return; }
       origStart({ mode: 'random_all' });
       const pool = [];
       booksData.forEach(b => b.lessons.forEach(l => l.questions.forEach(q => {
@@ -108,9 +150,11 @@
       const data = await loadBook(slug);
       (data.cards || []).forEach(c => cards.push({
         id: c.id, level: slug, word: c.question, reading: c.reading || c.question,
-        meaning: c.meaningVi || [c.importance, c.pos, c.meaning].filter(Boolean).join(' · ')
+        meaning: (c.sensesVi && c.sensesVi[0]) || c.meaningVi
+                 || [c.importance, c.pos, c.meaning].filter(Boolean).join(' · ')
                  || (c.explanation || '').slice(0, 200),
         meaningVi: c.meaningVi || '', hanViet: c.hanViet || '',
+        sensesVi: c.sensesVi || [], examples: c.examples || [],
         formationVi: c.formationVi || '', noteVi: c.noteVi || '',
         exampleJp: c.exampleJp || '', exampleVi: c.exampleVi || '',
         importance: c.importance || '', pos: c.pos || '',
@@ -145,7 +189,7 @@
     const wrap = document.createElement('span');
     wrap.className = 'inline-flex items-center gap-1.5';
     wrap.innerHTML =
-      '<button onclick="reviewWrong()" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium text-sumi hover:bg-shiro border border-transparent hover:border-suna transition-all cursor-pointer">Ôn câu sai</button>' +
+      '<button id="review-wrong-btn" onclick="reviewWrong()" class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium text-sumi hover:bg-shiro border border-transparent hover:border-suna transition-all cursor-pointer">Ôn câu sai</button>' +
       '<button id="auth-btn" onclick="toggleAuthModal(true)" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold text-shiro bg-ai shadow-washi hover:bg-aiHover transition-all cursor-pointer">Đăng nhập</button>';
     nav.appendChild(wrap);
     const modal = document.createElement('div');
@@ -162,8 +206,8 @@
       '<p id="auth-error" class="hidden text-xs font-bold text-beni mb-3"></p>' +
       '<button id="auth-submit" onclick="submitAuth()" class="w-full py-2.5 rounded-xl bg-ai text-shiro text-sm font-bold shadow-washi hover:bg-aiHover transition-all cursor-pointer">Đăng nhập</button>' +
       '<button id="auth-switch" onclick="switchAuthMode()" class="w-full mt-2.5 text-xs font-medium text-hai hover:text-ai cursor-pointer">Chưa có tài khoản? Đăng ký</button></div>' +
-      '<div id="auth-logged" class="hidden"><p class="text-sm text-sumi mb-4">Xin chào <strong id="auth-name" class="text-ai"></strong></p>' +
-      '<button onclick="logout()" class="w-full py-2.5 rounded-xl bg-sakuraLight border border-sakura text-ai text-sm font-bold hover:bg-sakura transition-all cursor-pointer">Đăng xuất</button></div></div>';
+      '<div id="auth-logged" class="hidden"><p class="text-sm text-sumi mb-4"><span id="auth-hello">Xin chào</span> <strong id="auth-name" class="text-ai"></strong></p>' +
+      '<button id="auth-logout-btn" onclick="logout()" class="w-full py-2.5 rounded-xl bg-sakuraLight border border-sakura text-ai text-sm font-bold hover:bg-sakura transition-all cursor-pointer">Đăng xuất</button></div></div>';
     document.body.appendChild(modal);
     modal.addEventListener('click', e => { if (e.target === modal) toggleAuthModal(false); });
   }
@@ -177,23 +221,23 @@
   };
   window.switchAuthMode = function () {
     authMode = authMode === 'login' ? 'register' : 'login';
-    document.getElementById('auth-submit').textContent = authMode === 'login' ? 'Đăng nhập' : 'Đăng ký';
-    document.getElementById('auth-switch').textContent = authMode === 'login' ? 'Chưa có tài khoản? Đăng ký' : 'Đã có tài khoản? Đăng nhập';
+    document.getElementById('auth-submit').textContent = authMode === 'login' ? tr('login') : tr('register');
+    document.getElementById('auth-switch').textContent = authMode === 'login' ? tr('noAccount') : tr('hasAccount');
   };
   function authError(msg) { const e = document.getElementById('auth-error'); e.textContent = msg; e.classList.remove('hidden'); }
   window.submitAuth = async function () {
-    if (!sb) { authError('Chưa cấu hình Supabase (config.js).'); return; }
+    if (!sb) { authError(tr('noSupabase')); return; }
     const username = document.getElementById('auth-username').value.trim().toLowerCase();
     const password = document.getElementById('auth-password').value;
-    if (!/^[a-z0-9_.-]{3,30}$/.test(username)) { authError('Tên đăng nhập: 3–30 ký tự, chỉ chữ thường/số/._-'); return; }
-    if (password.length < 6) { authError('Mật khẩu tối thiểu 6 ký tự.'); return; }
+    if (!/^[a-z0-9_.-]{3,30}$/.test(username)) { authError(tr('badUsername')); return; }
+    if (password.length < 6) { authError(tr('shortPassword')); return; }
     const email = username + '@users.n1app.local';
     const fn = authMode === 'login' ? sb.auth.signInWithPassword({ email, password })
                                     : sb.auth.signUp({ email, password, options: { data: { username } } });
     const { data, error } = await fn;
-    if (error) { authError(authMode === 'login' ? 'Sai tên đăng nhập hoặc mật khẩu.' : error.message); return; }
-    if (authMode === 'register' && !data.session) { authError('Đăng ký xong nhưng chưa vào được: hãy tắt "Confirm email" trong Supabase.'); return; }
-    toggleAuthModal(false); showToast('Xin chào ' + username + '!');
+    if (error) { authError(authMode === 'login' ? tr('badLogin') : error.message); return; }
+    if (authMode === 'register' && !data.session) { authError(tr('confirmEmail')); return; }
+    toggleAuthModal(false); showToast(tr('hello') + ' ' + username + '!');
   };
   window.logout = async function () { if (sb) await sb.auth.signOut(); toggleAuthModal(false); };
 
@@ -213,10 +257,41 @@
   function setUser(u) {
     user = u;
     const btn = document.getElementById('auth-btn');
-    if (btn) btn.textContent = u ? (u.user_metadata?.username || 'Tài khoản') : 'Đăng nhập';
+    if (btn) btn.textContent = u ? (u.user_metadata?.username || tr('account')) : tr('login');
     if (u) pullProgress();
   }
 
+
+  /* re-label injected UI when JP/VI toggle changes */
+  function applyLang() {
+    const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+    set('review-wrong-btn', tr('reviewWrong'));
+    set('auth-sub', tr('authSub'));
+    set('auth-hello', tr('hello'));
+    set('auth-logout-btn', tr('logout'));
+    const un = document.getElementById('auth-username'); if (un) un.placeholder = tr('username');
+    const pw = document.getElementById('auth-password'); if (pw) pw.placeholder = tr('password');
+    const submit = document.getElementById('auth-submit');
+    if (submit) submit.textContent = authMode === 'login' ? tr('login') : tr('register');
+    const sw = document.getElementById('auth-switch');
+    if (sw) sw.textContent = authMode === 'login' ? tr('noAccount') : tr('hasAccount');
+    const authBtn = document.getElementById('auth-btn');
+    if (authBtn && !user) authBtn.textContent = tr('login');
+    const vgBtn = document.getElementById('vg-toggle-btn');
+    if (vgBtn) { vgBtn.title = tr('panelKicker'); vgBtn.setAttribute('aria-label', tr('panelKicker')); }
+    set('vg-kicker', tr('panelKicker'));
+    const title = document.getElementById('vg-title');
+    if (title && !vgLessonLabel) title.textContent = tr('panelTitle');
+    const search = document.getElementById('vg-search');
+    if (search) search.placeholder = tr('search');
+    const closeBtn = document.getElementById('vg-close-btn');
+    if (closeBtn) closeBtn.setAttribute('aria-label', tr('close'));
+    if (vgOpen) vgRender();
+  }
+  const origSetLanguage = window.setLanguage;
+  if (typeof origSetLanguage === 'function') {
+    window.setLanguage = function (l) { origSetLanguage(l); applyLang(); };
+  }
 
   /* ---------- 語彙・文法 panel: whole-lesson list, on-screen items underlined ---------- */
   const VG_STOP = new Set(['より','やら','とて','にて','だけ','ほど','など','まで','から','こと','もの','ため','よう','そう','さん','たち','これ','それ','あれ','ここ','そこ','あそこ','私','彼','彼女','ある','いる','する','なる','できる','ことに','うが','うと','して','した','している','なる','なって']);
@@ -470,8 +545,8 @@
       const btn = document.createElement('button');
       btn.id = 'vg-toggle-btn';
       btn.className = 'relative inline-flex items-center justify-center w-9 h-9 rounded-full text-ai bg-shiro hover:bg-washiWarm border border-suna shadow-washi transition-all cursor-pointer shrink-0';
-      btn.title = 'このレッスンの語彙・文法';
-      btn.setAttribute('aria-label', 'このレッスンの語彙・文法');
+      btn.title = tr('panelKicker');
+      btn.setAttribute('aria-label', tr('panelKicker'));
       btn.innerHTML = '<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
         '<path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>' +
         '<span id="vg-count-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[1.15rem] px-1 py-0.5 rounded-full text-[10px] font-bold bg-sakura text-ai border border-shiro leading-none text-center"></span>';
@@ -484,17 +559,17 @@
     backdrop.addEventListener('click', () => vgToggle(false));
     const drawer = document.createElement('aside');
     drawer.id = 'vg-drawer';
-    drawer.setAttribute('aria-label', '語彙・文法');
+    drawer.setAttribute('aria-label', tr('panelTitle'));
     drawer.innerHTML =
       '<div class="px-5 sm:px-6 py-4 bg-shiro border-b border-suna">' +
         '<div class="flex items-center justify-between gap-3">' +
-          '<div class="min-w-0"><span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-sakura">このレッスンの語彙・文法</span>' +
-          '<h3 id="vg-title" class="font-serifJp text-base sm:text-lg font-bold text-sumi truncate mt-0.5">語彙・文法</h3></div>' +
-          '<button id="vg-close-btn" class="p-2 rounded-lg text-hai hover:text-sumi hover:bg-gofun border border-transparent hover:border-suna transition-colors shrink-0 cursor-pointer" aria-label="Close">' +
+          '<div class="min-w-0"><span id="vg-kicker" class="text-[10px] font-semibold uppercase tracking-[0.18em] text-sakura">' + tr('panelKicker') + '</span>' +
+          '<h3 id="vg-title" class="font-serifJp text-base sm:text-lg font-bold text-sumi truncate mt-0.5">' + tr('panelTitle') + '</h3></div>' +
+          '<button id="vg-close-btn" class="p-2 rounded-lg text-hai hover:text-sumi hover:bg-gofun border border-transparent hover:border-suna transition-colors shrink-0 cursor-pointer" aria-label="' + tr('close') + '">' +
           '<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button></div>' +
         '<div id="vg-search-row" class="relative mt-3">' +
           '<svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-hai pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/></svg>' +
-          '<input id="vg-search" type="text" placeholder="検索 / Tìm từ・mẫu…" autocomplete="off" ' +
+          '<input id="vg-search" type="text" placeholder="' + tr('search') + '" autocomplete="off" ' +
           'class="w-full pl-9 pr-3 py-2 rounded-full bg-gofun border border-suna text-sm text-sumi placeholder:text-hai/70 focus:outline-none focus:border-sakura"></div></div>' +
       '<div id="vg-content" class="p-5 sm:p-6 flex-1 overflow-y-auto"></div>';
     document.body.appendChild(backdrop);
@@ -531,12 +606,12 @@
     vgRenderedKey = key;
     const content = document.getElementById('vg-content');
     if (vgOpen && content && !vgData)
-      content.innerHTML = '<p class="text-sm text-hai text-center py-10">読み込み中…</p>';
+      content.innerHTML = '<p class="text-sm text-hai text-center py-10">' + tr('loading') + '</p>';
     try {
       await vgEnsureData();
       if (cur.bookId && !loaded[cur.bookId]) await loadBook(cur.bookId);
     } catch (e) {
-      if (vgOpen && content) content.innerHTML = '<p class="text-sm text-beni text-center py-10">データを読み込めませんでした。</p>';
+      if (vgOpen && content) content.innerHTML = '<p class="text-sm text-beni text-center py-10">' + tr('loadError') + '</p>';
       return;
     }
     const now = vgCurrent();   // question may have changed while loading
@@ -555,7 +630,7 @@
     vgLessonLabel = now.lessonName;
     vgRenderedKey = now.q ? (now.q.id || '') + '|' + practiceState.currentIndex : '';
     const title = document.getElementById('vg-title');
-    if (title) title.textContent = vgLessonLabel || '語彙・文法';
+    if (title) title.textContent = vgLessonLabel || tr('panelTitle');
     vgUpdateBadge();
     if (vgOpen) vgRender();
   }
@@ -571,7 +646,8 @@
   function vgMatchesSearch(entry) {
     if (!vgSearch) return true;
     const c = entry.card;
-    return [c.question, c.reading, c.hanViet, c.meaningVi, c.pos]
+    return [c.question, c.reading, c.hanViet, c.meaningVi, c.pos,
+            ...(c.sensesVi || [])]
       .some(v => v && String(v).toLowerCase().includes(vgSearch));
   }
 
@@ -581,7 +657,7 @@
     const searchRow = document.getElementById('vg-search-row');
     if (searchRow) searchRow.classList.toggle('hidden', !!vgDetail);
     if (vgDetail) { vgRenderDetail(content, vgDetail); return; }
-    const jp = (typeof currentLang === 'undefined' || currentLang === 'jp');
+    
     const group = (title, entries, kind) => {
       const shown = entries.filter(vgMatchesSearch)
         .slice().sort((a, b) => (vgCurrentKeys.has(b.key) ? 1 : 0) - (vgCurrentKeys.has(a.key) ? 1 : 0));
@@ -590,26 +666,25 @@
         '<span class="vg-chip">' + shown.length + (vgSearch ? ' / ' + entries.length : '') + '</span></h4>' +
         '<div class="space-y-2 mb-6">' + shown.map(entry => {
           const c = entry.card, on = vgCurrentKeys.has(entry.key);
+          const firstSense = (c.sensesVi && c.sensesVi[0]) || c.meaningVi;
           const sub = kind === 'vocab'
-            ? [c.reading, c.hanViet, c.meaningVi || c.pos].filter(Boolean).join(' · ')
-            : (c.meaningVi || vgCleanExplanation(c, kind).split('\n')[0].replace(/^⇒/, ''));
+            ? [c.reading, c.hanViet, firstSense || c.pos].filter(Boolean).join(' · ')
+            : (firstSense || vgCleanExplanation(c, kind).split('\n')[0].replace(/^⇒/, ''));
           return '<button class="vg-item' + (on ? ' vg-onscreen' : '') + '" data-vg-key="' + esc(entry.key) + '">' +
             '<span class="flex items-center justify-between gap-2">' +
             '<span class="font-serifJp font-bold text-sumi' + (on ? ' vg-word-onscreen' : '') + '">' + esc(c.question) + '</span>' +
             '<span class="flex items-center gap-1.5 shrink-0">' +
-              (on ? '<span class="vg-chip vg-chip-now">表示中</span>' : '') +
+              (on ? '<span class="vg-chip vg-chip-now">' + tr('onScreen') + '</span>' : '') +
               (c.importance ? '<span class="vg-stars">' + esc(c.importance) + '</span>' : '') + '</span></span>' +
             (sub ? '<span class="block text-xs text-hai mt-0.5 truncate">' + esc(sub) + '</span>' : '') +
             '</button>';
         }).join('') + '</div>';
     };
     const total = vgLesson.vocab.length + vgLesson.grammar.length;
-    const html = group('語彙', vgLesson.vocab, 'vocab') + group('文法', vgLesson.grammar, 'grammar');
+    const html = group(tr('vocab'), vgLesson.vocab, 'vocab') + group(tr('grammar'), vgLesson.grammar, 'grammar');
     content.innerHTML = html || '<div class="text-center py-12"><p class="text-3xl mb-3">🍃</p>' +
       '<p class="text-sm text-hai leading-relaxed">' +
-      (total === 0
-        ? (jp ? 'このレッスンの語彙・文法が見つかりませんでした。' : 'Không tìm thấy từ vựng / mẫu ngữ pháp cho bài này.')
-        : (jp ? '検索に一致する項目がありません。' : 'Không có mục nào khớp tìm kiếm.')) + '</p></div>';
+      (total === 0 ? tr('emptyLesson') : tr('emptySearch')) + '</p></div>';
     const byKey = new Map([...vgLesson.vocab, ...vgLesson.grammar].map(e => [e.key, e]));
     content.querySelectorAll('.vg-item').forEach(el => el.addEventListener('click', () => {
       vgDetail = byKey.get(el.dataset.vgKey);
@@ -626,7 +701,7 @@
         '</h5><div class="text-sm text-sumi leading-relaxed passage-text">' + body + '</div></div>' : '';
     content.innerHTML =
       '<button id="vg-back-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-ai bg-shiro hover:bg-washiWarm border border-suna shadow-washi transition-all cursor-pointer mb-4">' +
-      '<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>一覧に戻る</button>' +
+      '<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>' + tr('backToList') + '</button>' +
       '<div class="bg-shiro border border-suna rounded-2xl shadow-washi p-5 mb-4">' +
         '<div class="flex items-start justify-between gap-3">' +
           '<h4 class="font-serifJp text-2xl font-bold text-sumi leading-snug' +
@@ -635,21 +710,30 @@
         (c.reading && c.reading !== c.question
           ? '<p class="font-serifJp text-base text-ai mt-1">' + esc(c.reading) + '</p>' : '') +
         '<div class="flex flex-wrap gap-1.5 mt-3">' +
-          '<span class="vg-chip">' + (kind === 'vocab' ? '語彙' : '文法') + '</span>' +
-          (vgCurrentKeys.has(entry.key) ? '<span class="vg-chip vg-chip-now">表示中</span>' : '') +
-          (c.hanViet ? '<span class="vg-chip">漢越 ' + esc(c.hanViet) + '</span>' : '') +
+          '<span class="vg-chip">' + (kind === 'vocab' ? tr('vocab') : tr('grammar')) + '</span>' +
+          (vgCurrentKeys.has(entry.key) ? '<span class="vg-chip vg-chip-now">' + tr('onScreen') + '</span>' : '') +
+          (c.hanViet ? '<span class="vg-chip">' + tr('hanViet') + ' ' + esc(c.hanViet) + '</span>' : '') +
           (c.pos ? '<span class="vg-chip">' + esc(c.pos) + '</span>' : '') +
           '<span class="vg-chip">' + esc(kind === 'vocab' ? '徹底トレーニング' : '新完全マスター') + '</span></div>' +
       '</div>' +
-      section('Nghĩa', c.meaningVi ? esc(c.meaningVi) : '') +
-      section('Cách nối', c.formationVi ? esc(c.formationVi) : '') +
-      section('Ví dụ', (c.exampleJp || c.exampleVi)
-        ? (c.exampleJp ? '<span class="font-serifJp">' + fmt(c.exampleJp) + '</span>' : '') +
-          (c.exampleVi ? '<span class="block text-hai mt-1">' + esc(c.exampleVi) + '</span>' : '') : '') +
-      section('Lưu ý', c.noteVi ? esc(c.noteVi) : '') +
-      section(kind === 'vocab' ? '意味・例' : '例文', c.context ? fmt(c.context) : '') +
-      section('解説', expl ? fmt(expl) : '') +
-      section('出典', esc(c.lesson || ''));
+      section(tr('meaning'), (c.sensesVi && c.sensesVi.length)
+        ? (c.sensesVi.length > 1
+            ? '<ol class="list-decimal pl-5 space-y-1">' +
+              c.sensesVi.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>'
+            : esc(c.sensesVi[0]))
+        : (c.meaningVi ? esc(c.meaningVi) : '')) +
+      section(tr('formation'), c.formationVi ? esc(c.formationVi) : '') +
+      section(tr('example'), (c.examples && c.examples.length)
+        ? c.examples.map(ex =>
+            '<div class="mb-2.5 last:mb-0"><span class="font-serifJp">' + fmt(ex.jp) + '</span>' +
+            '<span class="block text-hai mt-0.5">' + esc(ex.vi) + '</span></div>').join('')
+        : ((c.exampleJp || c.exampleVi)
+            ? (c.exampleJp ? '<span class="font-serifJp">' + fmt(c.exampleJp) + '</span>' : '') +
+              (c.exampleVi ? '<span class="block text-hai mt-1">' + esc(c.exampleVi) + '</span>' : '') : '')) +
+      section(tr('note'), c.noteVi ? esc(c.noteVi) : '') +
+      section(kind === 'vocab' ? tr('meaningExample') : tr('example'), c.context ? fmt(c.context) : '') +
+      section(tr('explanation'), expl ? fmt(expl) : '') +
+      section(tr('source'), esc(c.lesson || ''));
     content.querySelector('#vg-back-btn').addEventListener('click', () => { vgDetail = null; vgRender(); });
   }
 
@@ -667,7 +751,7 @@
                   aggregate: vgAggregate, lessonItems: vgLessonItems, quizItemText: vgQuizItemText };
 
   document.addEventListener('DOMContentLoaded', async () => {
-    injectAuth(); vgInject(); refreshStats();
+    injectAuth(); vgInject(); applyLang(); refreshStats();
     if (sb) {
       const { data } = await sb.auth.getSession();
       setUser(data.session?.user || null);
