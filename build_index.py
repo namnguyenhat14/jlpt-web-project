@@ -434,23 +434,31 @@ html = html.replace(
 
 # Anki card back: Hán Việt + formation/note + example translation (enrichment)
 # enrich2: numbered senses list + all 3 examples (jp+vi) when present
+# Section labels 意味 / 例文 / 解説 are always Japanese (both UI modes);
+# raw book gloss (context) / old explanation never reach the card back —
+# integration.js only passes enrichment fields + explanationJp (enrich3).
 html = html.replace(
     '<div class="text-lg font-bold text-sumi mb-4">${card.meaning}</div>',
     '${card.sensesVi && card.sensesVi.length > 1'
-    ' ? `<div class="text-left mb-1"><div class="text-[10px] font-bold uppercase tracking-[0.18em] text-hai mb-1">${currentLang === \'vi\' ? \'Nghĩa\' : \'意味\'}</div>'
+    ' ? `<div class="text-left mb-1"><div class="text-[10px] font-bold uppercase tracking-[0.18em] text-hai mb-1">意味</div>'
     '<ol class="list-decimal pl-5 space-y-1 text-base font-bold text-sumi">${card.sensesVi.map(s => `<li>${s}</li>`).join(\'\')}</ol></div>`'
-    ' : `<div class="text-lg font-bold text-sumi mb-1">${card.meaning}</div>`}'
+    ' : `<div class="text-left mb-1"><div class="text-[10px] font-bold uppercase tracking-[0.18em] text-hai mb-1">意味</div>'
+    '<div class="text-lg font-bold text-sumi">${card.meaning}</div></div>`}'
     '${card.hanViet ? `<div class="text-sm font-bold text-ai mb-3">${currentLang === \'vi\' ? \'Hán Việt\' : \'漢越\'}：${card.hanViet}</div>` : \'<div class="mb-3"></div>\'}'
     '${card.formationVi ? `<div class="text-sm text-hai mb-2">${card.formationVi}</div>` : \'\'}',
     1)
 html = html.replace(
     '<div class="text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 passage-text">${card.fullExample}</div>',
     '${card.examples && card.examples.length'
-    ' ? `<div class="text-left"><div class="text-[10px] font-bold uppercase tracking-[0.18em] text-hai mb-1.5">${currentLang === \'vi\' ? \'Ví dụ\' : \'例文\'}</div>'
+    ' ? `<div class="text-left"><div class="text-[10px] font-bold uppercase tracking-[0.18em] text-hai mb-1.5">例文</div>'
     '<div class="space-y-2">${card.examples.map(ex => `<div class="text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 passage-text">${ex.jp}<span class="block text-hai mt-1.5">${ex.vi}</span></div>`).join(\'\')}</div></div>`'
-    ' : `<div class="text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 passage-text">${card.fullExample}'
-    '${card.exampleVi ? `<span class="block text-hai mt-1.5">${card.exampleVi}</span>` : \'\'}</div>`}'
-    '${card.noteVi ? `<div class="text-xs text-hai leading-relaxed mt-3 text-left">${card.noteVi}</div>` : \'\'}',
+    ' : (card.fullExample || card.exampleVi'
+    ' ? `<div class="text-left"><div class="text-[10px] font-bold uppercase tracking-[0.18em] text-hai mb-1.5">例文</div>'
+    '<div class="text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 passage-text">${card.fullExample}'
+    '${card.exampleVi ? `<span class="block text-hai mt-1.5">${card.exampleVi}</span>` : \'\'}</div></div>` : \'\')}'
+    '${card.noteVi ? `<div class="text-xs text-hai leading-relaxed mt-3 text-left">${card.noteVi}</div>` : \'\'}'
+    '${card.explanationJp ? `<div class="text-left mt-4"><div class="text-[10px] font-bold uppercase tracking-[0.18em] text-hai mb-1.5">解説</div>'
+    '<div class="text-sm text-sumi leading-relaxed passage-text">${card.explanationJp}</div></div>` : \'\'}',
     1)
 
 # scripts before </body>

@@ -32,7 +32,7 @@
       search:'検索…', loading:'読み込み中…', loadError:'データを読み込めませんでした。',
       vocab:'語彙', grammar:'文法', onScreen:'表示中', backToList:'一覧に戻る',
       meaning:'意味', formation:'接続', example:'例文', note:'注意',
-      meaningExample:'意味・例', explanation:'解説', source:'出典', hanViet:'漢越',
+      explanation:'解説', source:'出典', hanViet:'漢越',
       emptyLesson:'このレッスンの語彙・文法が見つかりませんでした。',
       emptySearch:'検索に一致する項目がありません。', close:'閉じる' },
     vi: { reviewWrong:'Ôn câu sai', login:'Đăng nhập', register:'Đăng ký', logout:'Đăng xuất',
@@ -49,8 +49,8 @@
       panelKicker:'Từ vựng・Ngữ pháp của bài này', panelTitle:'Từ vựng・Ngữ pháp',
       search:'Tìm từ・mẫu…', loading:'Đang tải…', loadError:'Không tải được dữ liệu.',
       vocab:'Từ vựng', grammar:'Ngữ pháp', onScreen:'Đang hiển thị', backToList:'Quay lại danh sách',
-      meaning:'Nghĩa', formation:'Cách nối', example:'Ví dụ', note:'Lưu ý',
-      meaningExample:'Nghĩa・Ví dụ', explanation:'Giải thích', source:'Nguồn', hanViet:'Hán Việt',
+      meaning:'意味', formation:'Cách nối', example:'例文', note:'Lưu ý',
+      explanation:'解説', source:'Nguồn', hanViet:'Hán Việt',
       emptyLesson:'Không tìm thấy từ vựng / mẫu ngữ pháp cho bài này.',
       emptySearch:'Không có mục nào khớp tìm kiếm.', close:'Đóng' }
   };
@@ -150,16 +150,17 @@
       const data = await loadBook(slug);
       (data.cards || []).forEach(c => cards.push({
         id: c.id, level: slug, word: c.question, reading: c.reading || c.question,
-        meaning: (c.sensesVi && c.sensesVi[0]) || c.meaningVi
-                 || [c.importance, c.pos, c.meaning].filter(Boolean).join(' · ')
-                 || (c.explanation || '').slice(0, 200),
+        meaning: (c.sensesVi && c.sensesVi[0]) || c.meaningVi || '',
         meaningVi: c.meaningVi || '', hanViet: c.hanViet || '',
         sensesVi: c.sensesVi || [], examples: c.examples || [],
         formationVi: c.formationVi || '', noteVi: c.noteVi || '',
+        // pre-formatted (escaped, 【…】 underlined) for the Anki template,
+        // which inserts card fields as raw HTML
+        explanationJp: c.explanationJp ? fmt(c.explanationJp) : '',
         exampleJp: c.exampleJp || '', exampleVi: c.exampleVi || '',
         importance: c.importance || '', pos: c.pos || '',
-        example: c.exampleJp || (c.context || '').split('\n')[0] || '',
-        fullExample: c.exampleJp || c.context || c.explanation || ''
+        example: (c.examples && c.examples[0] && c.examples[0].jp) || c.exampleJp || '',
+        fullExample: (c.examples && c.examples[0] && c.examples[0].jp) || c.exampleJp || ''
       }));
     }
     ankiSeedCards.length = 0; cards.forEach(c => ankiSeedCards.push(c));
@@ -635,14 +636,6 @@
     if (vgOpen) vgRender();
   }
 
-  function vgCleanExplanation(card, kind) {
-    let e = String(card.explanation || '').trim();
-    if (!e) return '';
-    if (kind === 'vocab' && /^(Source|出典|転記|Đã chép|Kanji cần)/.test(e)) return '';
-    if (kind === 'vocab' && /(transcribed|転記|未入力|kiểm tra lại)/.test(e)) return '';
-    return e;
-  }
-
   function vgMatchesSearch(entry) {
     if (!vgSearch) return true;
     const c = entry.card;
@@ -669,7 +662,7 @@
           const firstSense = (c.sensesVi && c.sensesVi[0]) || c.meaningVi;
           const sub = kind === 'vocab'
             ? [c.reading, c.hanViet, firstSense || c.pos].filter(Boolean).join(' · ')
-            : (firstSense || vgCleanExplanation(c, kind).split('\n')[0].replace(/^⇒/, ''));
+            : (firstSense || '');
           return '<button class="vg-item' + (on ? ' vg-onscreen' : '') + '" data-vg-key="' + esc(entry.key) + '">' +
             '<span class="flex items-center justify-between gap-2">' +
             '<span class="font-serifJp font-bold text-sumi' + (on ? ' vg-word-onscreen' : '') + '">' + esc(c.question) + '</span>' +
@@ -695,7 +688,6 @@
 
   function vgRenderDetail(content, entry) {
     const c = entry.card, kind = entry.kind;
-    const expl = vgCleanExplanation(c, kind);
     const section = (label, body) => body
       ? '<div class="mb-5"><h5 class="text-[10px] font-bold uppercase tracking-[0.18em] text-hai mb-1.5">' + label +
         '</h5><div class="text-sm text-sumi leading-relaxed passage-text">' + body + '</div></div>' : '';
@@ -731,8 +723,7 @@
             ? (c.exampleJp ? '<span class="font-serifJp">' + fmt(c.exampleJp) + '</span>' : '') +
               (c.exampleVi ? '<span class="block text-hai mt-1">' + esc(c.exampleVi) + '</span>' : '') : '')) +
       section(tr('note'), c.noteVi ? esc(c.noteVi) : '') +
-      section(kind === 'vocab' ? tr('meaningExample') : tr('example'), c.context ? fmt(c.context) : '') +
-      section(tr('explanation'), expl ? fmt(expl) : '') +
+      section(tr('explanation'), c.explanationJp ? fmt(c.explanationJp) : '') +
       section(tr('source'), esc(c.lesson || ''));
     content.querySelector('#vg-back-btn').addEventListener('click', () => { vgDetail = null; vgRender(); });
   }
