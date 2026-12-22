@@ -461,6 +461,238 @@ html = html.replace(
     '<div class="text-sm text-sumi leading-relaxed passage-text">${card.explanationJp}</div></div>` : \'\'}',
     1)
 
+# --- Previous / Next question navigation (2026-12-22) ---
+# Persistent nav row under the choices in standard (incl. listening) and
+# reading layouts; labels follow JP/VI via data-i18n. Answers are remembered
+# per question index (practiceState.answers) so navigating back/forth never
+# resets a question: answered ones re-render marked + explanation, unanswered
+# ones stay answerable. The explanation box's 次の問題へ / 結果を見る button
+# (nextQuestion) is unchanged; the nav 次の問題 is disabled on the last
+# question instead of finishing the session.
+html = html.replace("selectedOptionIndex: null,",
+                    "selectedOptionIndex: null,\n      answers: [],", 1)
+html = html.replace("nextQuestionBtn: '次の問題へ',",
+                    "nextQuestionBtn: '次の問題へ',\n        prevQuestionNavBtn: '前の問題',\n        nextQuestionNavBtn: '次の問題',", 1)
+html = html.replace("nextQuestionBtn: 'Tiếp theo',",
+                    "nextQuestionBtn: 'Tiếp theo',\n        prevQuestionNavBtn: 'Câu trước',\n        nextQuestionNavBtn: 'Câu tiếp',", 1)
+html = html.replace("keyboardHint: '1–4 · Enter / →',",
+                    "keyboardHint: '1–4 · ← / →',", 2)
+# new session (incl. restart / next lesson) starts with no remembered answers
+html = html.replace("""      practiceState.score = 0;
+      practiceState.answered = false;
+      practiceState.selectedOptionIndex = null;""",
+"""      practiceState.score = 0;
+      practiceState.answered = false;
+      practiceState.selectedOptionIndex = null;
+      practiceState.answers = [];""", 1)
+
+def _nav_row(prev_id, next_id):
+    btn = ("inline-flex items-center gap-1.5 px-4 py-2 rounded-full border "
+           "text-xs sm:text-sm font-bold shadow-washi transition-all cursor-pointer "
+           "disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none")
+    return (
+        '<div class="flex items-center justify-between gap-3 mb-4">'
+        f'<button id="{prev_id}" type="button" onclick="navigateQuestion(-1)" disabled '
+        f'class="{btn} bg-shiro hover:bg-washiWarm border-suna text-ai disabled:hover:bg-shiro" '
+        'aria-label="前の問題">'
+        '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">'
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M11 17l-5-5m0 0l5-5m-5 5h12" /></svg>'
+        '<span data-i18n="prevQuestionNavBtn">前の問題</span></button>'
+        f'<button id="{next_id}" type="button" onclick="navigateQuestion(1)" disabled '
+        f'class="{btn} bg-sakuraLight hover:bg-sakura border-sakura text-ai disabled:hover:bg-sakuraLight" '
+        'aria-label="次の問題">'
+        '<span data-i18n="nextQuestionNavBtn">次の問題</span>'
+        '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">'
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>'
+        '</button></div>')
+
+# standard + listening: nav row between choices and explanation box
+html = html.replace(
+    '<div id="question-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3"></div>',
+    '<div id="question-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3"></div>\n        '
+    + _nav_row("question-prev-btn", "question-next-btn"), 1)
+# reading: same row under the reading choices
+html = html.replace(
+    '<div id="reading-q-options" class="space-y-2.5 mb-4"></div>',
+    '<div id="reading-q-options" class="space-y-2.5 mb-3"></div>\n          '
+    + _nav_row("reading-prev-btn", "reading-next-btn"), 1)
+
+# helpers + answer recording (score/total only on first answer per question)
+html = html.replace("""    function selectAnswer(optionIdx) {
+      if (practiceState.answered) return;
+      const q = practiceState.questions[practiceState.currentIndex];
+      practiceState.answered = true;
+      practiceState.selectedOptionIndex = optionIdx;
+      if (optionIdx === q.answerIndex) practiceState.score += 1;""",
+"""    function ensureAnswers() {
+      if (!Array.isArray(practiceState.answers)) practiceState.answers = [];
+      return practiceState.answers;
+    }
+
+    function answeredCount() {
+      return ensureAnswers().filter(a => a !== null && a !== undefined).length;
+    }
+
+    // restore answered/selected for the current index from remembered answers
+    function syncCurrentAnswerState() {
+      const saved = ensureAnswers()[practiceState.currentIndex];
+      practiceState.answered = saved !== null && saved !== undefined;
+      practiceState.selectedOptionIndex = practiceState.answered ? saved : null;
+    }
+
+    function updateQuestionNav() {
+      const total = practiceState.questions.length;
+      const idx = practiceState.currentIndex;
+      const t = i18n[currentLang] || {};
+      [['question-prev-btn', idx <= 0, t.prevQuestionNavBtn],
+       ['reading-prev-btn', idx <= 0, t.prevQuestionNavBtn],
+       ['question-next-btn', idx >= total - 1, t.nextQuestionNavBtn],
+       ['reading-next-btn', idx >= total - 1, t.nextQuestionNavBtn]].forEach(([id, disabled, label]) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.disabled = disabled;
+        if (label) btn.setAttribute('aria-label', label);
+      });
+      const bar = document.getElementById('practice-progress-bar');
+      if (bar && total > 0) bar.style.width = `${Math.max(8, Math.round((answeredCount() / total) * 100))}%`;
+    }
+
+    function goToQuestion(idx) {
+      const total = practiceState.questions.length;
+      if (!total) return;
+      const target = Math.max(0, Math.min(total - 1, idx));
+      if (target === practiceState.currentIndex) return;
+      practiceState.currentIndex = target;
+      syncCurrentAnswerState();
+      renderPracticeQuestion();
+    }
+
+    function navigateQuestion(delta) {
+      goToQuestion(practiceState.currentIndex + delta);
+    }
+
+    function prevQuestion() {
+      navigateQuestion(-1);
+    }
+
+    function selectAnswer(optionIdx) {
+      if (practiceState.answered) return;
+      const q = practiceState.questions[practiceState.currentIndex];
+      if (!q) return;
+      practiceState.answered = true;
+      practiceState.selectedOptionIndex = optionIdx;
+      ensureAnswers()[practiceState.currentIndex] = optionIdx;
+      if (optionIdx === q.answerIndex) practiceState.score += 1;""", 1)
+
+# explanation-box next keeps its flow (incl. finish on last), but moving on
+# now restores any remembered answer instead of resetting the question
+html = html.replace("""    function nextQuestion() {
+      if (practiceState.currentIndex < practiceState.questions.length - 1) {
+        practiceState.currentIndex += 1;
+        practiceState.answered = false;
+        practiceState.selectedOptionIndex = null;
+        renderPracticeQuestion();
+      } else {
+        showSessionSummary();
+      }
+    }""",
+"""    function nextQuestion() {
+      if (practiceState.currentIndex < practiceState.questions.length - 1) {
+        practiceState.currentIndex += 1;
+        syncCurrentAnswerState();
+        renderPracticeQuestion();
+      } else {
+        showSessionSummary();
+      }
+    }""", 1)
+
+# reading pills jump without wiping answers either
+html = html.replace("""    function jumpToQuestion(idx) {
+      practiceState.currentIndex = idx;
+      practiceState.answered = false;
+      practiceState.selectedOptionIndex = null;
+      renderPracticeQuestion();
+    }""",
+"""    function jumpToQuestion(idx) {
+      goToQuestion(idx);
+    }""", 1)
+
+# nav disabled state + progress follow every render (standard/listening/reading)
+html = html.replace("""    function renderPracticeQuestion() {
+      const q = practiceState.questions[practiceState.currentIndex];
+      if (!q) return;""",
+"""    function renderPracticeQuestion() {
+      const q = practiceState.questions[practiceState.currentIndex];
+      if (!q) return;
+      syncCurrentAnswerState();
+      updateQuestionNav();""", 1)
+html = html.replace(
+    "const pct = Math.round(((practiceState.currentIndex + (practiceState.answered ? 1 : 0)) / total) * 100);",
+    "const pct = Math.round((answeredCount() / total) * 100);", 1)
+html = html.replace("""    function renderReadingQuestion(q) {
+      const total = practiceState.questions.length;""",
+"""    function renderReadingQuestion(q) {
+      syncCurrentAnswerState();
+      updateQuestionNav();
+      const total = practiceState.questions.length;""", 1)
+# reading pills: mark already-answered questions
+html = html.replace(
+    "return `<button onclick=\"jumpToQuestion(${idx})\" class=\"px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${isCurrent ? 'bg-sumi text-shiro border-sumi' : 'bg-gofun text-hai border-suna hover:text-sumi'}\">問${idx + 1}</button>`;",
+    "const isAnswered = ensureAnswers()[idx] !== null && ensureAnswers()[idx] !== undefined;\n"
+    "        return `<button onclick=\"jumpToQuestion(${idx})\" class=\"px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${isCurrent ? 'bg-sumi text-shiro border-sumi' : (isAnswered ? 'bg-matchaLight text-matcha border-matcha hover:text-matcha' : 'bg-gofun text-hai border-suna hover:text-sumi')}\">問${idx + 1}${isAnswered && !isCurrent ? ' ✓' : ''}</button>`;", 1)
+
+# exit-to-home "done" count = questions actually answered, wherever you are
+html = html.replace(
+    "const doneCount = practiceState.currentIndex + (practiceState.answered ? 1 : 0);",
+    "const doneCount = answeredCount();", 1)
+
+# keyboard: ← prev, → next (answered → existing next/finish flow; unanswered
+# → nav next, disabled-equivalent on last). Ignored while typing, with
+# modifiers, or while a modal/drawer/dropdown is open.
+html = html.replace("""    function setupKeyboardShortcuts() {
+      document.addEventListener('keydown', (e) => {
+        const inPractice = !document.getElementById('practice-view').classList.contains('hidden');
+        const inSummary = !document.getElementById('session-summary-card').classList.contains('hidden');
+        if (!inPractice || inSummary) return;
+
+        if (['1', '2', '3', '4'].includes(e.key) && !practiceState.answered) selectAnswer(parseInt(e.key, 10) - 1);
+        else if ((e.key === 'Enter' || e.key === 'ArrowRight') && practiceState.answered) nextQuestion();
+        else if (e.key === 'Escape') { toggleTheoryDrawer(false); closeLessonDropdown(); }
+      });
+    }""",
+"""    function setupKeyboardShortcuts() {
+      document.addEventListener('keydown', (e) => {
+        const inPractice = !document.getElementById('practice-view').classList.contains('hidden');
+        const inSummary = !document.getElementById('session-summary-card').classList.contains('hidden');
+        if (!inPractice || inSummary) return;
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const el = e.target;
+        const typing = el && (el.isContentEditable ||
+          ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+        if (typing) return;
+        const overlayOpen =
+          (document.getElementById('auth-modal') &&
+            !document.getElementById('auth-modal').classList.contains('hidden')) ||
+          (document.getElementById('vg-drawer') &&
+            document.getElementById('vg-drawer').classList.contains('vg-show')) ||
+          (document.getElementById('theory-drawer') &&
+            !document.getElementById('theory-drawer').classList.contains('translate-x-full')) ||
+          (document.getElementById('lesson-dropdown-menu') &&
+            !document.getElementById('lesson-dropdown-menu').classList.contains('hidden'));
+        if (overlayOpen && e.key !== 'Escape') return;
+
+        if (['1', '2', '3', '4'].includes(e.key) && !practiceState.answered) selectAnswer(parseInt(e.key, 10) - 1);
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); navigateQuestion(-1); }
+        else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          if (practiceState.answered) nextQuestion();
+          else navigateQuestion(1);
+        }
+        else if (e.key === 'Enter' && practiceState.answered) nextQuestion();
+        else if (e.key === 'Escape') { toggleTheoryDrawer(false); closeLessonDropdown(); }
+      });
+    }""", 1)
+
 # scripts before </body>
 scripts = """
     <script>try { setReadingFontSize(practiceState.readingFontSize); } catch (e) {}</script>

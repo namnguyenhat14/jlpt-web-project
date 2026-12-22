@@ -128,6 +128,7 @@
       })));
       practiceState.mode = 'wrong'; practiceState.questions = shuffleArray(pool).slice(0, 50);
       practiceState.currentIndex = 0; practiceState.score = 0; practiceState.answered = false;
+      practiceState.selectedOptionIndex = null; practiceState.answers = [];
       renderPracticeQuestion(); return;
     }
     origStart(opts);
