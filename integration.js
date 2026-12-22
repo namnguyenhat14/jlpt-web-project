@@ -208,8 +208,309 @@
     if (u) pullProgress();
   }
 
+
+  /* ---------- 語彙・文法 panel: vocab/grammar in current question ---------- */
+  const VG_STOP = new Set(['なり','より','やら','とて','にて','だけ','ほど','など','まで','から','こと','もの','ため','よう','そう','さん','たち','これ','それ','あれ','ここ','そこ','あそこ','私','彼','彼女','ある','いる','する','なる','できる','ことに','うが','うと']);
+  let vgIndex = null;        // first-char -> [{variant, entry}] built once
+  let vgLoading = null;      // in-flight promise
+  let vgOpen = false;
+  let vgDetail = null;       // entry shown in detail view
+  let vgMatches = { vocab: [], grammar: [] };
+  let vgRenderedKey = '';
+
+  function vgCleanVariants(raw, isGrammar) {
+    const out = new Set();
+    const add = v => { v = (v || '').trim(); if (v.length >= 2 && !VG_STOP.has(v)) out.add(v); };
+    if (!isGrammar) {
+      let w = String(raw || '').trim();
+      add(w.replace(/[〜～]/g, '').replace(/[()（）]/g, ''));
+      add(w.replace(/[〜～]/g, '').replace(/[（(][^）)]*[）)]/g, ''));
+      // conjugated forms: stem of る-verbs / い-adjectives (衰える→衰え, 慌ただしい→慌ただし)
+      const base = w.replace(/[〜～()（）]/g, '');
+      if (/[るい]$/.test(base) && base.length >= 3 && /[一-鿿]/.test(base.slice(0, -1))) add(base.slice(0, -1));
+      return [...out];
+    }
+    // grammar pattern: split alternatives, strip 〜… and optional （…） parts
+    String(raw || '').split(/[・／/]/).forEach(part => {
+      if (!part.includes('〜') && !part.includes('～')) return;
+      const noOpt = part.replace(/[（(][^）)]*[）)]/g, '');
+      [part, noOpt].forEach(p => {
+        const joined = p.replace(/[〜～…]/g, '').replace(/[()（）]/g, '');
+        if (!p.includes('…') && !(joined.length === 2 && /^[ぁ-ん]+$/.test(joined) && !['ゆえ','すら','だに','べく'].includes(joined))) add(joined);
+        if (joined.endsWith('だ') && joined.length >= 4) add(joined.slice(0, -1));
+        // segments between 〜/… (〜であれ…であれ → であれ; 〜うが〜まいが → まいが)
+        p.split(/[〜～…]/).forEach(seg => {
+          const s = seg.replace(/[()（）]/g, '').trim();
+          if (s.length >= 3) add(s);
+        });
+      });
+    });
+    return [...out];
+  }
+
+  function vgBuildIndex(tetteiCards, shinkanzenCards) {
+    const byKey = new Map(); // dedupe key -> entry (prefer richer record)
+    const richness = c => (c.context ? 2 : 0) + (c.importance ? 1 : 0) + (c.reading ? 1 : 0) + (c.explanation ? 1 : 0);
+    const consider = (card, kind) => {
+      const key = kind + '|' + card.question;
+      const prev = byKey.get(key);
+      if (!prev || richness(card) > richness(prev.card)) byKey.set(key, { kind, card });
+    };
+    (tetteiCards || []).forEach(c => { if (c.type === 'Vocabulary') consider(c, 'vocab'); });
+    (shinkanzenCards || []).forEach(c => { if (/[〜～]/.test(c.question)) consider(c, 'grammar'); });
+    const index = new Map();
+    byKey.forEach(entry => {
+      entry.variants = vgCleanVariants(entry.card.question, entry.kind === 'grammar');
+      entry.variants.forEach(v => {
+        const k = v[0];
+        if (!index.has(k)) index.set(k, []);
+        index.get(k).push({ variant: v, entry });
+      });
+    });
+    index.forEach(list => list.sort((a, b) => b.variant.length - a.variant.length));
+    return index;
+  }
+
+  function vgMatchText(text, index) {
+    const found = { vocab: [], grammar: [] };
+    if (!text || !index) return found;
+    const hits = { vocab: [], grammar: [] };
+    for (let i = 0; i < text.length; i++) {
+      const cands = index.get(text[i]);
+      if (!cands) continue;
+      for (const { variant, entry } of cands) {
+        if (!text.startsWith(variant, i)) continue;
+        if (/^[ァ-ヶー]{2,3}$/.test(variant)) { // avoid イン inside デザイン
+          const before = text[i - 1] || '', after = text[i + variant.length] || '';
+          if (/[ァ-ヶー]/.test(before) || /[ァ-ヶー]/.test(after)) continue;
+        }
+        hits[entry.kind].push({ entry, pos: i, len: variant.length, matched: variant });
+      }
+    }
+    for (const kind of ['vocab', 'grammar']) {
+      // appearance order, longest first at same spot; drop overlaps/contained
+      hits[kind].sort((a, b) => a.pos - b.pos || b.len - a.len);
+      const seen = new Set(); let coveredUntil = -1;
+      for (const h of hits[kind]) {
+        if (seen.has(h.entry)) continue;
+        if (h.pos < coveredUntil) continue;
+        seen.add(h.entry); coveredUntil = h.pos + h.len;
+        found[kind].push(h);
+      }
+    }
+    found.vocab = found.vocab.slice(0, 20);
+    found.grammar = found.grammar.slice(0, 10);
+    return found;
+  }
+
+  function vgStripHtml(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = String(html || '').replace(/<br\s*\/?>/gi, '\n');
+    return tmp.textContent || '';
+  }
+  function vgCurrentText() {
+    const q = (typeof practiceState !== 'undefined' && practiceState.questions)
+      ? practiceState.questions[practiceState.currentIndex] : null;
+    if (!q) return { q: null, text: '' };
+    const parts = [vgStripHtml(q.prompt)];
+    if (q.passage) {
+      const walk = v => { if (typeof v === 'string') parts.push(vgStripHtml(v));
+        else if (Array.isArray(v)) v.forEach(walk);
+        else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+      walk(q.passage);
+    }
+    if (Array.isArray(q.script)) q.script.forEach(l => parts.push(l.text || ''));
+    (q.options || []).forEach(o => parts.push(vgStripHtml(o)));
+    return { q, text: parts.join('\n') };
+  }
+
+  async function vgEnsureIndex() {
+    if (vgIndex) return vgIndex;
+    if (!vgLoading) {
+      vgLoading = (async () => {
+        const [t, s] = await Promise.all([loadBook('tettei'), loadBook('shinkanzen')]);
+        vgIndex = vgBuildIndex(t.cards, s.cards);
+        return vgIndex;
+      })();
+    }
+    return vgLoading;
+  }
+
+  const VG_CSS = `
+    #vg-backdrop { position:fixed; inset:0; z-index:60; background:rgba(25,43,82,.28); backdrop-filter:blur(1px);
+      opacity:0; pointer-events:none; transition:opacity .3s ease; }
+    html.dark #vg-backdrop { background:rgba(4,8,16,.6); }
+    #vg-backdrop.vg-show { opacity:1; pointer-events:auto; }
+    #vg-drawer { position:fixed; top:0; right:0; z-index:61; height:100%; width:100%; max-width:28rem;
+      background:rgb(var(--c-gofun)); border-left:1px solid rgb(var(--c-suna));
+      box-shadow:-12px 0 32px rgba(25,43,82,.18); transform:translateX(105%);
+      transition:transform .32s cubic-bezier(.16,1,.3,1); display:flex; flex-direction:column; }
+    #vg-drawer.vg-show { transform:translateX(0); }
+    .vg-item { width:100%; text-align:left; background:rgb(var(--c-shiro)); border:1px solid rgb(var(--c-suna));
+      border-radius:1rem; padding:.8rem 1rem; cursor:pointer; transition:all .15s ease; }
+    .vg-item:hover { border-color:rgb(var(--c-sakura)); background:rgb(var(--c-sakuraLight) / .45); }
+    .vg-chip { display:inline-flex; align-items:center; gap:.25rem; padding:.1rem .55rem; border-radius:9999px;
+      font-size:.72rem; font-weight:700; border:1px solid rgb(var(--c-suna));
+      background:rgb(var(--c-washiWarm)); color:rgb(var(--c-ai)); }
+    .vg-stars { color:#D9A400; letter-spacing:.08em; font-size:.85rem; }
+    html.dark .vg-stars { color:rgb(var(--c-sakura)); }
+  `;
+
+  function vgInject() {
+    if (document.getElementById('vg-drawer')) return;
+    const style = document.createElement('style'); style.textContent = VG_CSS; document.head.appendChild(style);
+    // button: top-right of practice header, just before theme toggle
+    const headerRow = document.querySelector('#practice-view header .max-w-5xl');
+    if (headerRow) {
+      const btn = document.createElement('button');
+      btn.id = 'vg-toggle-btn';
+      btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-ai bg-sakuraLight hover:bg-sakura border border-sakura transition-all cursor-pointer shrink-0';
+      btn.title = 'この問題の語彙・文法';
+      btn.innerHTML = '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">' +
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M12 6.25v11.5m-7-9.75c1.6-.9 4.3-1.1 7 .25 2.7-1.35 5.4-1.15 7-.25v11c-1.6-.9-4.3-1.1-7 .25-2.7-1.35-5.4-1.15-7-.25v-11z"/></svg>' +
+        '<span class="hidden sm:inline">語彙・文法</span>' +
+        '<span id="vg-count-badge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-ai text-shiro leading-none"></span>';
+      btn.addEventListener('click', () => vgToggle(true));
+      const themeBtn = headerRow.querySelector('.theme-toggle-btn');
+      headerRow.insertBefore(btn, themeBtn || null);
+    }
+    const backdrop = document.createElement('div');
+    backdrop.id = 'vg-backdrop';
+    backdrop.addEventListener('click', () => vgToggle(false));
+    const drawer = document.createElement('aside');
+    drawer.id = 'vg-drawer';
+    drawer.setAttribute('aria-label', '語彙・文法');
+    drawer.innerHTML =
+      '<div class="px-5 sm:px-6 py-4 bg-shiro border-b border-suna flex items-center justify-between gap-3">' +
+        '<div class="min-w-0"><span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-sakura">この問題の</span>' +
+        '<h3 class="font-serifJp text-base sm:text-lg font-bold text-sumi truncate mt-0.5">語彙・文法</h3></div>' +
+        '<button id="vg-close-btn" class="p-2 rounded-lg text-hai hover:text-sumi hover:bg-gofun border border-transparent hover:border-suna transition-colors shrink-0 cursor-pointer" aria-label="Close">' +
+        '<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button></div>' +
+      '<div id="vg-content" class="p-5 sm:p-6 flex-1 overflow-y-auto"></div>';
+    document.body.appendChild(backdrop);
+    document.body.appendChild(drawer);
+    drawer.querySelector('#vg-close-btn').addEventListener('click', () => vgToggle(false));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && vgOpen) vgToggle(false); });
+  }
+
+  function vgToggle(show) {
+    vgOpen = show;
+    const d = document.getElementById('vg-drawer'), b = document.getElementById('vg-backdrop');
+    if (!d) return;
+    d.classList.toggle('vg-show', show);
+    b.classList.toggle('vg-show', show);
+    if (show) { vgDetail = null; vgRefresh(true); }
+  }
+
+  function vgUpdateBadge() {
+    const badge = document.getElementById('vg-count-badge');
+    if (!badge) return;
+    const n = vgMatches.vocab.length + vgMatches.grammar.length;
+    badge.textContent = n;
+    badge.classList.toggle('hidden', !vgIndex || n === 0);
+  }
+
+  async function vgRefresh(force) {
+    const { q, text } = vgCurrentText();
+    const key = q ? (q.id || '') + '|' + practiceState.currentIndex : '';
+    if (!force && key === vgRenderedKey) return;
+    vgRenderedKey = key;
+    const content = document.getElementById('vg-content');
+    if (vgOpen && content && !vgIndex)
+      content.innerHTML = '<p class="text-sm text-hai text-center py-10">読み込み中…</p>';
+    try { await vgEnsureIndex(); } catch (e) {
+      if (vgOpen && content) content.innerHTML = '<p class="text-sm text-beni text-center py-10">データを読み込めませんでした。</p>';
+      return;
+    }
+    // question may have changed while loading
+    const now = vgCurrentText();
+    vgMatches = vgMatchText(now.text, vgIndex);
+    vgRenderedKey = now.q ? (now.q.id || '') + '|' + practiceState.currentIndex : '';
+    vgUpdateBadge();
+    if (vgOpen) vgRender();
+  }
+
+  function vgCleanExplanation(card, kind) {
+    let e = String(card.explanation || '').trim();
+    if (!e) return '';
+    if (kind === 'vocab' && /^(Source|出典|転記|Đã chép|Kanji cần)/.test(e)) return '';
+    if (kind === 'vocab' && /(transcribed|転記|未入力|kiểm tra lại)/.test(e)) return '';
+    return e;
+  }
+
+  function vgRender() {
+    const content = document.getElementById('vg-content');
+    if (!content) return;
+    if (vgDetail) { vgRenderDetail(content, vgDetail); return; }
+    const jp = (typeof currentLang === 'undefined' || currentLang === 'jp');
+    const group = (title, hits, kind) => !hits.length ? '' :
+      '<h4 class="font-serifJp text-sm font-bold text-ai mb-2.5 flex items-center gap-2">' + title +
+      '<span class="vg-chip">' + hits.length + '</span></h4><div class="space-y-2 mb-6">' +
+      hits.map((h, i) => {
+        const c = h.entry.card;
+        const sub = kind === 'vocab'
+          ? [c.reading, c.pos].filter(Boolean).join(' · ')
+          : vgCleanExplanation(c, kind).split('\n')[0].replace(/^⇒/, '');
+        return '<button class="vg-item" data-vg-kind="' + kind + '" data-vg-idx="' + i + '">' +
+          '<span class="flex items-center justify-between gap-2">' +
+          '<span class="font-serifJp font-bold text-sumi">' + esc(c.question) + '</span>' +
+          (c.importance ? '<span class="vg-stars shrink-0">' + esc(c.importance) + '</span>' : '') + '</span>' +
+          (sub ? '<span class="block text-xs text-hai mt-0.5 truncate">' + esc(sub) + '</span>' : '') +
+          '</button>';
+      }).join('') + '</div>';
+    const total = vgMatches.vocab.length + vgMatches.grammar.length;
+    content.innerHTML = total === 0
+      ? '<div class="text-center py-12"><p class="text-3xl mb-3">🍃</p><p class="text-sm text-hai leading-relaxed">' +
+        (jp ? 'この問題では、データベースにある語彙・文法が見つかりませんでした。'
+            : 'Không tìm thấy từ vựng / mẫu ngữ pháp nào trong database cho câu này.') + '</p></div>'
+      : group('語彙', vgMatches.vocab, 'vocab') + group('文法', vgMatches.grammar, 'grammar');
+    content.querySelectorAll('.vg-item').forEach(el => el.addEventListener('click', () => {
+      vgDetail = vgMatches[el.dataset.vgKind][Number(el.dataset.vgIdx)].entry;
+      vgRender();
+      content.scrollTop = 0;
+    }));
+  }
+
+  function vgRenderDetail(content, entry) {
+    const c = entry.card, kind = entry.kind;
+    const expl = vgCleanExplanation(c, kind);
+    const section = (label, body) => body
+      ? '<div class="mb-5"><h5 class="text-[10px] font-bold uppercase tracking-[0.18em] text-hai mb-1.5">' + label +
+        '</h5><div class="text-sm text-sumi leading-relaxed passage-text">' + body + '</div></div>' : '';
+    content.innerHTML =
+      '<button id="vg-back-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-ai bg-shiro hover:bg-washiWarm border border-suna shadow-washi transition-all cursor-pointer mb-4">' +
+      '<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>一覧に戻る</button>' +
+      '<div class="bg-shiro border border-suna rounded-2xl shadow-washi p-5 mb-4">' +
+        '<div class="flex items-start justify-between gap-3">' +
+          '<h4 class="font-serifJp text-2xl font-bold text-sumi leading-snug">' + esc(c.question) + '</h4>' +
+          (c.importance ? '<span class="vg-stars shrink-0 mt-1">' + esc(c.importance) + '</span>' : '') + '</div>' +
+        (c.reading && c.reading !== c.question
+          ? '<p class="font-serifJp text-base text-ai mt-1">' + esc(c.reading) + '</p>' : '') +
+        '<div class="flex flex-wrap gap-1.5 mt-3">' +
+          '<span class="vg-chip">' + (kind === 'vocab' ? '語彙' : '文法') + '</span>' +
+          (c.pos ? '<span class="vg-chip">' + esc(c.pos) + '</span>' : '') +
+          '<span class="vg-chip">' + esc(kind === 'vocab' ? '徹底トレーニング' : '新完全マスター') + '</span></div>' +
+      '</div>' +
+      section(kind === 'vocab' ? '意味・例' : '例文', c.context ? fmt(c.context) : '') +
+      section('解説', expl ? fmt(expl) : '') +
+      section('出典', esc(c.lesson || ''));
+    content.querySelector('#vg-back-btn').addEventListener('click', () => { vgDetail = null; vgRender(); });
+  }
+
+  // refresh matches whenever the question changes (badge + open panel)
+  ['renderPracticeQuestion', 'renderReadingQuestion'].forEach(name => {
+    const orig = window[name];
+    if (typeof orig !== 'function') return;
+    window[name] = function () {
+      const r = orig.apply(this, arguments);
+      if (vgIndex || vgOpen) { vgDetail = null; vgRefresh(false); }
+      return r;
+    };
+  });
+  window.__vg = { buildIndex: vgBuildIndex, matchText: vgMatchText, variants: vgCleanVariants };
+
   document.addEventListener('DOMContentLoaded', async () => {
-    injectAuth(); refreshStats();
+    injectAuth(); vgInject(); refreshStats();
     if (sb) {
       const { data } = await sb.auth.getSession();
       setUser(data.session?.user || null);
