@@ -38,7 +38,7 @@
       lesson.questions = (byLesson[lesson.name] || []).map(q => {
         const opts = [], map = [];
         (q.choices || []).forEach((c, i) => { if (String(c).trim()) { opts.push(c); map.push(i); } });
-        const ctx = q.context ? '<span class="block text-sm text-hai mb-3 leading-relaxed">' + fmt(q.context) + '</span>' : '';
+        const ctx = q.context ? '<span class="reading-context block text-hai mb-3">' + fmt(q.context) + '</span>' : '';
         return { id: q.id, prompt: ctx + fmt(q.question), options: opts.map(esc),
                  answerIndex: Math.max(0, map.indexOf(parseInt(q.answer, 10) - 1)),
                  translation: '', explanation: q.explanation || ('Đáp án: ' + (q.answerText || '')),

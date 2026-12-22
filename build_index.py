@@ -49,7 +49,7 @@ html = html.replace(anchor, pill + anchor, 1)
 # type rebalanced to ONE scale, only slightly above original (user: previous
 # enlargement too big; reading passage vs reading question too far apart).
 # Scale: base 1.02 / instruction .90 / badges .82 / choices 1.10 /
-# passage 1.125 (18px default) / reading-Q 1.25 / quiz-Q 1.32 / headings 1.45+. ---
+# passage 17px default, slider 14-28px / reading-Q passage+3 / quiz-Q 1.32. ---
 html = html.replace("gofun: '#F7F9FC'", "gofun: '#EAF0F8'")       # deeper page bg
 html = html.replace("shiro: '#FFFFFF'", "shiro: '#FBFCFE'")       # off-white cards
 html = html.replace("washiWarm: '#F0F4FA'", "washiWarm: '#E6EDF7'")
@@ -127,9 +127,55 @@ UI_TWEAKS = """
     #practice-header-lesson { font-size: 0.98rem; }
     #practice-header-book { font-size: 0.74rem; }
 
-    /* Reading: passage 1.125rem (JS default 18px) vs question 1.25rem bold — close */
-    #reading-passage-body { font-size: 1.125rem; line-height: 2; }
-    #reading-q-prompt { font-size: 1.25rem; line-height: 1.65; }
+    /* Reading: passage default 17px (~normal text), user-adjustable 14-28px
+       via slider; --reading-font-size set by setReadingFontSize() and
+       persisted in localStorage. Question stays slightly larger (capped). */
+    :root { --reading-font-size: 17px; }
+    #reading-passage-body { font-size: var(--reading-font-size); line-height: 2; }
+    #reading-q-prompt {
+      font-size: min(24px, calc(var(--reading-font-size) + 3px));
+      line-height: 1.65;
+    }
+    /* Passage/context text inside standard quiz follows the same size */
+    .reading-context { font-size: var(--reading-font-size); line-height: 1.9; }
+
+    /* Reading font-size slider (ai navy thumb, sakura ring, suna track) */
+    .reading-font-control {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      background-color: #F6F9FD; border: 1px solid #CBD8EA;
+      border-radius: 9999px; padding: 0.3rem 0.7rem;
+    }
+    .reading-font-control label {
+      font-size: 0.78rem; font-weight: 700; color: #192B52; white-space: nowrap;
+    }
+    .reading-font-control .rf-a-small { font-size: 0.72rem; font-weight: 700; color: #5A6B82; }
+    .reading-font-control .rf-a-large { font-size: 1rem; font-weight: 700; color: #192B52; }
+    .reading-font-control output {
+      font-size: 0.78rem; font-weight: 700; color: #192B52;
+      min-width: 2.4em; text-align: right; font-variant-numeric: tabular-nums;
+    }
+    #reading-font-slider {
+      -webkit-appearance: none; appearance: none;
+      width: clamp(6.5rem, 22vw, 10rem); height: 0.45rem;
+      border-radius: 9999px; background: #D8E1EE; outline: none; cursor: pointer;
+    }
+    #reading-font-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 1.15rem; height: 1.15rem; border-radius: 9999px;
+      background: #192B52; border: 3px solid #FFD43B;
+      box-shadow: 0 2px 6px rgba(25, 43, 82, 0.25); cursor: pointer;
+    }
+    #reading-font-slider::-moz-range-thumb {
+      width: 0.8rem; height: 0.8rem; border-radius: 9999px;
+      background: #192B52; border: 3px solid #FFD43B;
+      box-shadow: 0 2px 6px rgba(25, 43, 82, 0.25); cursor: pointer;
+    }
+    #reading-font-slider::-moz-range-track {
+      height: 0.45rem; border-radius: 9999px; background: #D8E1EE;
+    }
+    #reading-font-slider:focus-visible {
+      outline: 2px solid #FFD43B; outline-offset: 3px;
+    }
     #reading-q-options button { padding: 0.85rem 1.1rem; font-size: 1.05rem; }
     #reading-explanation-detail { font-size: 1rem; line-height: 1.8; }
 
@@ -149,11 +195,60 @@ UI_TWEAKS = """
       header nav button { padding-top: 0.5rem; padding-bottom: 0.5rem; }
     }
 """
-html = html.replace("readingFontSize: 16,", "readingFontSize: 18,")  # passage default 18px = 1.125rem
 html = html.replace("</style>", UI_TWEAKS + "  </style>", 1)
+
+# --- Reading font-size slider: default 17px (~normal text), 14-28px, persisted ---
+# restore saved size (or default 17) into practiceState at init
+html = html.replace(
+    "readingFontSize: 16,",
+    "readingFontSize: (() => { try { const v = parseInt(localStorage.getItem('washu_reading_font_size_v1'), 10);"
+    " return Number.isFinite(v) ? Math.max(14, Math.min(28, v)) : 17; } catch (e) { return 17; } })(),",
+    1)
+# replace A-/A+ buttons with slider control (same spot, same design language)
+slider = """<div class="reading-font-control">
+                <label for="reading-font-slider">文字サイズ</label>
+                <span class="rf-a-small" aria-hidden="true">A</span>
+                <input id="reading-font-slider" type="range" min="14" max="28" step="1" value="17"
+                       oninput="setReadingFontSize(this.value)" aria-label="文字サイズ">
+                <span class="rf-a-large" aria-hidden="true">A</span>
+                <output id="reading-font-size-value" for="reading-font-slider">17px</output>
+              </div>"""
+html = re.sub(
+    r'<button onclick="adjustReadingFontSize\(-1\)"[^>]*>A-</button>\s*'
+    r'<button onclick="adjustReadingFontSize\(1\)"[^>]*>A\+</button>',
+    slider, html, count=1)
+# let the control row wrap on narrow screens instead of overflowing
+html = html.replace(
+    '<div class="flex items-center gap-1.5">\n              <div class="reading-font-control">',
+    '<div class="flex flex-wrap items-center gap-1.5">\n              <div class="reading-font-control">', 1)
+# setter: clamp, live-apply via CSS var + passage, sync slider/output, persist
+html = re.sub(
+    r"function adjustReadingFontSize\(delta\) \{.*?\n    \}",
+    """function setReadingFontSize(value) {
+      const size = Math.max(14, Math.min(28, Math.round(Number(value) || 17)));
+      practiceState.readingFontSize = size;
+      document.documentElement.style.setProperty('--reading-font-size', `${size}px`);
+      const body = document.getElementById('reading-passage-body');
+      if (body) body.style.fontSize = `${size}px`;
+      const sliderEl = document.getElementById('reading-font-slider');
+      if (sliderEl) sliderEl.value = size;
+      const out = document.getElementById('reading-font-size-value');
+      if (out) out.textContent = `${size}px`;
+      try { localStorage.setItem('washu_reading_font_size_v1', String(size)); } catch (e) {}
+    }
+
+    function adjustReadingFontSize(delta) {
+      setReadingFontSize(practiceState.readingFontSize + delta);
+    }""",
+    html, count=1, flags=re.S)
+# sync slider/CSS var whenever a reading question renders
+html = html.replace(
+    "body.style.fontSize = `${practiceState.readingFontSize}px`;",
+    "setReadingFontSize(practiceState.readingFontSize);", 1)
 
 # scripts before </body>
 scripts = """
+    <script>try { setReadingFontSize(practiceState.readingFontSize); } catch (e) {}</script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
     <script src="integration.js"></script>

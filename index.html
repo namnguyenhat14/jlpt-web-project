@@ -299,9 +299,55 @@
     #practice-header-lesson { font-size: 0.98rem; }
     #practice-header-book { font-size: 0.74rem; }
 
-    /* Reading: passage 1.125rem (JS default 18px) vs question 1.25rem bold — close */
-    #reading-passage-body { font-size: 1.125rem; line-height: 2; }
-    #reading-q-prompt { font-size: 1.25rem; line-height: 1.65; }
+    /* Reading: passage default 17px (~normal text), user-adjustable 14-28px
+       via slider; --reading-font-size set by setReadingFontSize() and
+       persisted in localStorage. Question stays slightly larger (capped). */
+    :root { --reading-font-size: 17px; }
+    #reading-passage-body { font-size: var(--reading-font-size); line-height: 2; }
+    #reading-q-prompt {
+      font-size: min(24px, calc(var(--reading-font-size) + 3px));
+      line-height: 1.65;
+    }
+    /* Passage/context text inside standard quiz follows the same size */
+    .reading-context { font-size: var(--reading-font-size); line-height: 1.9; }
+
+    /* Reading font-size slider (ai navy thumb, sakura ring, suna track) */
+    .reading-font-control {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      background-color: #F6F9FD; border: 1px solid #CBD8EA;
+      border-radius: 9999px; padding: 0.3rem 0.7rem;
+    }
+    .reading-font-control label {
+      font-size: 0.78rem; font-weight: 700; color: #192B52; white-space: nowrap;
+    }
+    .reading-font-control .rf-a-small { font-size: 0.72rem; font-weight: 700; color: #5A6B82; }
+    .reading-font-control .rf-a-large { font-size: 1rem; font-weight: 700; color: #192B52; }
+    .reading-font-control output {
+      font-size: 0.78rem; font-weight: 700; color: #192B52;
+      min-width: 2.4em; text-align: right; font-variant-numeric: tabular-nums;
+    }
+    #reading-font-slider {
+      -webkit-appearance: none; appearance: none;
+      width: clamp(6.5rem, 22vw, 10rem); height: 0.45rem;
+      border-radius: 9999px; background: #D8E1EE; outline: none; cursor: pointer;
+    }
+    #reading-font-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 1.15rem; height: 1.15rem; border-radius: 9999px;
+      background: #192B52; border: 3px solid #FFD43B;
+      box-shadow: 0 2px 6px rgba(25, 43, 82, 0.25); cursor: pointer;
+    }
+    #reading-font-slider::-moz-range-thumb {
+      width: 0.8rem; height: 0.8rem; border-radius: 9999px;
+      background: #192B52; border: 3px solid #FFD43B;
+      box-shadow: 0 2px 6px rgba(25, 43, 82, 0.25); cursor: pointer;
+    }
+    #reading-font-slider::-moz-range-track {
+      height: 0.45rem; border-radius: 9999px; background: #D8E1EE;
+    }
+    #reading-font-slider:focus-visible {
+      outline: 2px solid #FFD43B; outline-offset: 3px;
+    }
     #reading-q-options button { padding: 0.85rem 1.1rem; font-size: 1.05rem; }
     #reading-explanation-detail { font-size: 1rem; line-height: 1.8; }
 
@@ -714,9 +760,15 @@
               <span id="reading-passage-badge" class="px-2.5 py-0.5 rounded-full bg-sakuraLight text-ai text-[10px] font-bold border border-sakura">長文</span>
               <h2 id="reading-passage-title" class="font-serifJp text-lg font-bold text-ai mt-1"></h2>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button onclick="adjustReadingFontSize(-1)" class="px-2 py-1 rounded bg-gofun border border-suna text-[11px] font-bold text-ai cursor-pointer">A-</button>
-              <button onclick="adjustReadingFontSize(1)" class="px-2 py-1 rounded bg-gofun border border-suna text-[11px] font-bold text-ai cursor-pointer">A+</button>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div class="reading-font-control">
+                <label for="reading-font-slider">文字サイズ</label>
+                <span class="rf-a-small" aria-hidden="true">A</span>
+                <input id="reading-font-slider" type="range" min="14" max="28" step="1" value="17"
+                       oninput="setReadingFontSize(this.value)" aria-label="文字サイズ">
+                <span class="rf-a-large" aria-hidden="true">A</span>
+                <output id="reading-font-size-value" for="reading-font-slider">17px</output>
+              </div>
               <button id="reading-furigana-btn" onclick="toggleReadingFurigana()" class="px-2.5 py-1 rounded bg-sumi text-shiro border border-sumi text-[11px] font-semibold cursor-pointer">ふりがな</button>
               <button id="reading-keyword-btn" onclick="toggleReadingKeywords()" class="px-2.5 py-1 rounded bg-shiro text-hai border border-suna text-[11px] font-semibold hover:text-sumi cursor-pointer">重要語</button>
             </div>
@@ -973,7 +1025,7 @@
       selectedOptionIndex: null,
       activeTheoryTab: 'grammar',
       // Reading state
-      readingFontSize: 18,
+      readingFontSize: (() => { try { const v = parseInt(localStorage.getItem('washu_reading_font_size_v1'), 10); return Number.isFinite(v) ? Math.max(14, Math.min(28, v)) : 17; } catch (e) { return 17; } })(),
       showReadingFurigana: true,
       showReadingKeywords: false,
       mobileReadingTab: 'passage',
@@ -2046,7 +2098,7 @@
       document.getElementById('mobile-q-counter').textContent = `${num}/${total}`;
 
       const body = document.getElementById('reading-passage-body');
-      body.style.fontSize = `${practiceState.readingFontSize}px`;
+      setReadingFontSize(practiceState.readingFontSize);
       if (practiceState.showReadingFurigana) body.classList.remove('hide-furigana');
       else body.classList.add('hide-furigana');
       if (practiceState.showReadingKeywords) body.classList.add('show-keywords');
@@ -2112,9 +2164,21 @@
       renderPracticeQuestion();
     }
 
+    function setReadingFontSize(value) {
+      const size = Math.max(14, Math.min(28, Math.round(Number(value) || 17)));
+      practiceState.readingFontSize = size;
+      document.documentElement.style.setProperty('--reading-font-size', `${size}px`);
+      const body = document.getElementById('reading-passage-body');
+      if (body) body.style.fontSize = `${size}px`;
+      const sliderEl = document.getElementById('reading-font-slider');
+      if (sliderEl) sliderEl.value = size;
+      const out = document.getElementById('reading-font-size-value');
+      if (out) out.textContent = `${size}px`;
+      try { localStorage.setItem('washu_reading_font_size_v1', String(size)); } catch (e) {}
+    }
+
     function adjustReadingFontSize(delta) {
-      practiceState.readingFontSize = Math.max(13, Math.min(22, practiceState.readingFontSize + delta));
-      document.getElementById('reading-passage-body').style.fontSize = `${practiceState.readingFontSize}px`;
+      setReadingFontSize(practiceState.readingFontSize + delta);
     }
 
     function toggleReadingFurigana() {
@@ -2532,6 +2596,7 @@
     }
   </script>
 
+    <script>try { setReadingFontSize(practiceState.readingFontSize); } catch (e) {}</script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="config.js"></script>
     <script src="integration.js"></script>
