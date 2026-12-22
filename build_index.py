@@ -45,6 +45,104 @@ pill = """<button onclick="filterSkills('vocab')" data-skill="vocab" class="skil
 anchor = "<button onclick=\"filterSkills('reading')\""
 html = html.replace(anchor, pill + anchor, 1)
 
+# --- UI comfort tweaks (2026-12-22 user feedback: too much empty space,
+# text too small, white boxes too glaring). Same design language/fonts/colors
+# family; softer surfaces, larger type, wider containers. ---
+html = html.replace("gofun: '#F7F9FC'", "gofun: '#EAF0F8'")       # deeper page bg
+html = html.replace("shiro: '#FFFFFF'", "shiro: '#FBFCFE'")       # off-white cards
+html = html.replace("washiWarm: '#F0F4FA'", "washiWarm: '#E6EDF7'")
+html = html.replace("suna: '#D8E1EE'", "suna: '#CBD8EA'")         # softer/deeper border
+html = html.replace("background-color: #F7F9FC;", "background-color: #EAF0F8;")
+
+UI_TWEAKS = """
+    /* === UI comfort tweaks: larger type, wider layout, softer whites === */
+    body { font-size: 1.0625rem; }
+    .text-xs { font-size: 0.82rem; }
+    .text-sm { font-size: 0.96rem; }
+    .text-base { font-size: 1.08rem; }
+    .text-\\[10px\\] { font-size: 0.75rem; }
+    .text-\\[11px\\] { font-size: 0.8rem; }
+
+    /* Wider containers: use the screen instead of floating in it */
+    .max-w-5xl { max-width: 1200px; }
+    .max-w-4xl { max-width: 1100px; }
+    .max-w-6xl { max-width: 1240px; }
+    #active-session-card, #empty-session-banner { max-width: 1120px; }
+    #practice-standard-main {
+      max-width: 1180px;
+      padding-left: clamp(1rem, 3vw, 2rem);
+      padding-right: clamp(1rem, 3vw, 2rem);
+      padding-top: clamp(1.5rem, 4vh, 3rem);
+      padding-bottom: clamp(2rem, 5vh, 3.5rem);
+    }
+    #books-grid { gap: clamp(1rem, 2.5vw, 1.9rem); }
+
+    /* Quiz: big question, big choices, generous targets */
+    #question-prompt-card {
+      background-color: #F8FAFD;
+      padding: clamp(1.6rem, 3.5vw, 2.6rem);
+      margin-bottom: 1.15rem;
+      border-radius: 1.35rem;
+      box-shadow: 0 6px 20px rgba(25, 43, 82, 0.07);
+    }
+    #question-instruction { font-size: 0.95rem; margin-bottom: 0.35rem; }
+    #question-prompt {
+      font-size: clamp(1.45rem, 2.7vw, 1.95rem);
+      line-height: 1.65;
+    }
+    #question-counter-badge, #question-source-badge {
+      font-size: 0.88rem; padding: 0.38rem 1rem;
+    }
+    #question-options.space-y-2\\.5 {
+      display: flex; flex-direction: column; gap: 0.95rem; margin-bottom: 1.25rem;
+    }
+    #question-options.space-y-2\\.5 > * { margin-top: 0; }
+    #question-options button {
+      padding: 1.15rem 1.45rem;
+      min-height: 4.4rem;
+      border-radius: 1.05rem;
+      box-shadow: 0 3px 12px rgba(25, 43, 82, 0.05);
+    }
+    #question-options button.bg-shiro { background-color: #F6F9FD; }
+    #question-options button.bg-shiro:hover { background-color: #EDF3FA; }
+    #question-options button .font-serifJp {
+      font-size: clamp(1.12rem, 1.9vw, 1.32rem);
+      line-height: 1.55;
+    }
+    #question-options button > div > span:first-child {
+      width: 2.3rem; height: 2.3rem; font-size: 1rem; border-radius: 0.7rem;
+    }
+    #explanation-box { padding: clamp(1.4rem, 3vw, 2.1rem); border-radius: 1.35rem; }
+    #explanation-translation, #explanation-detail { font-size: 1.06rem; line-height: 1.85; }
+    #explanation-verdict { font-size: 0.92rem; }
+    #explanation-box button { font-size: 1rem; padding: 0.7rem 1.6rem; }
+    #practice-header-lesson { font-size: 1.02rem; }
+    #practice-header-book { font-size: 0.78rem; }
+
+    /* Reading workspace */
+    #reading-passage-body { font-size: 1.16rem; line-height: 2.05; }
+    #reading-q-prompt { font-size: 1.32rem; line-height: 1.7; }
+    #reading-q-options button { padding: 1rem 1.25rem; font-size: 1.08rem; }
+    #reading-explanation-detail { font-size: 1rem; line-height: 1.85; }
+
+    /* Anki */
+    #anki-stage .text-4xl { font-size: clamp(2.9rem, 6vw, 4rem); }
+    #anki-stage .text-3xl { font-size: clamp(2.3rem, 5vw, 3.1rem); }
+    #anki-quiz-options button { padding: 1.15rem 1.3rem; font-size: 1.08rem; }
+    #anki-typing-input { font-size: 1.05rem; padding: 0.95rem 1.15rem; }
+
+    /* Auth modal */
+    #auth-modal > div { max-width: 26.5rem; padding: 2rem; background-color: #F8FAFD; }
+    #auth-modal h3 { font-size: 1.45rem; }
+    #auth-modal input { font-size: 1rem; padding: 0.85rem 1.05rem; }
+    #auth-submit { font-size: 1rem; padding: 0.85rem; }
+
+    @media (min-width: 640px) {
+      header nav button { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    }
+"""
+html = html.replace("</style>", UI_TWEAKS + "  </style>", 1)
+
 # scripts before </body>
 scripts = """
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
