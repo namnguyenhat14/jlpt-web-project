@@ -233,7 +233,7 @@
 
   function vgCleanVariants(raw, isGrammar) {
     const out = new Set();
-    const add = v => { v = (v || '').trim(); if (v.length >= 2 && !VG_STOP.has(v)) out.add(v); };
+    const add = v => { v = (v || '').trim(); if (v.length >= 2 && !VG_STOP.has(v) && !(isGrammar && ['というもの','いうもの'].includes(v))) out.add(v); };
     if (!isGrammar) {
       String(raw || '').split(/[・／/]/).forEach(part => {
         const w = part.trim();
@@ -259,16 +259,23 @@
       const noOpt = part.replace(/[（(][^）)]*[）)]/g, '');
       [part, noOpt].forEach(p => {
         const joined = p.replace(/[〜～…]/g, '').replace(/[()（）]/g, '');
-        if (!p.includes('…') && !(joined.length === 2 && /^[ぁ-ん]+$/.test(joined) && !['ゆえ','すら','だに','べく','なり'].includes(joined))) add(joined);
+        // precision first: short pure-kana fragments (なり/からの/ばかり/あって…)
+        // coincide with ordinary text far more often than they mark the pattern;
+        // only unambiguous ones are kept. というもの alone is generic (〜というものだ),
+        // the duration pattern needs というものは.
+        const KANA_OK = ['ゆえ','すら','だに','がてら','であれ','まじき','うにも'];
+        if (!p.includes('…') && joined !== 'というもの' &&
+            !(joined.length <= 3 && /^[ぁ-ん]+$/.test(joined) && !KANA_OK.includes(joined))) add(joined);
         // choice fragments: drop leading particle / trailing ない (に越したことはない→越したことは)
         const noParticle = joined.replace(/^[にをがはもとでへ]/, '');
-        if (noParticle !== joined && noParticle.length >= 3) add(noParticle);
+        if (noParticle !== joined && noParticle.length >= 4) add(noParticle);
         [joined, noParticle].forEach(v => { if (v.endsWith('ない') && v.length >= 6) add(v.slice(0, -2)); });
         if (joined.endsWith('だ') && joined.length >= 4) add(joined.slice(0, -1));
         if (joined.endsWith('である') && joined.length >= 5) add(joined.slice(0, -3));
         p.split(/[〜～…]/).forEach(seg => {
           const s = seg.replace(/[()（）]/g, '').trim();
-          if (s.length >= 3) add(s);
+          if (s.length >= 3 && !(s.length <= 3 && /^[ぁ-ん]+$/.test(s) &&
+              !['ゆえ','すら','だに','がてら','であれ','まじき','うにも'].includes(s))) add(s);
           if (s.endsWith('だ') && s.length >= 4) add(s.slice(0, -1));
         });
       });
@@ -318,9 +325,37 @@
       if (!cands) continue;
       for (const { variant, entry } of cands) {
         if (!text.startsWith(variant, i)) continue;
-        if (/^[ァ-ヶー]{2,3}$/.test(variant)) {
-          const before = text[i - 1] || '', after = text[i + variant.length] || '';
-          if (/[ァ-ヶー]/.test(before) || /[ァ-ヶー]/.test(after)) continue;
+        const before = text[i - 1] || '', after = text[i + variant.length] || '';
+        const rest = text.slice(i + variant.length, i + variant.length + 3);
+        // katakana word inside a longer katakana string is a different word
+        // (サイクル⊂リサイクル, マスター⊂マスターズ, エントリー⊂エントリーシート)
+        if (/^[ァ-ヶー]+$/.test(variant) && (/[ァ-ヶー]/.test(before) || /[ァ-ヶー]/.test(after))) continue;
+        if (entry.kind === 'vocab') {
+          // pure-hiragana fragment inside kana text: まし⊂ました, まく⊂うまく,
+          // いき⊂ないきらい, きり⊂っきり/めっきり, つく⊂つくれない
+          if (/^[ぁ-ん]+$/.test(variant) && variant.length <= 2 &&
+              (/[ぁ-んっ]/.test(before) || /^[たてらわれい]/.test(after))) continue;
+          // ばれる after a kanji is the passive ending (呼ばれる), not the verb ばれる
+          if (variant === 'ばれる' && /[一-鿿]/.test(before)) continue;
+          // 2-char kanji+kana word glued to a preceding kanji is part of a
+          // longer compound (切に⊂大切に)
+          if (variant.length === 2 && /^[一-鿿][にへをがは]$/.test(variant) && /[一-鿿]/.test(before)) continue;
+          const pos = entry.card.pos || '';
+          // noun entry that is really a verb stem here: 教えている/含みます/
+          // 遅れる/許しかねない/覚えた/まとめ(る)/出来ました・出来上がり
+          if ((pos === '名詞' || variant === '出来') && variant === entry.card.question &&
+              /^(て|ます|ました|まし|上が|る|れ|た|切|かね|ない|たい)/.test(rest)) continue;
+          // い-adjective stem followed by a particle is a noun use, not the
+          // adjective (目覚ましが鳴る, 適切なのは)
+          if (pos === 'い形容詞' && variant !== entry.card.question && /^[がはをの]/.test(after)) continue;
+          // adverb 〜と stem before adjective ending: 軽々しく ≠ 軽々と
+          if (entry.card.question === variant + 'と' && /^[しく]/.test(after)) continue;
+          // fixed compounds / alternate-reading senses the card does not cover
+          if (variant === '原書' && before === '藤' && after === '店') continue;
+          if (variant === '文書' && before === '人') continue;
+          if (variant === '株式' && rest.startsWith('会社')) continue;
+          if (variant === '上手' && /^[なにだで]/.test(after)) continue;   // じょうず, card is かみて
+          if (variant === '人気' && rest.startsWith('が高')) continue;     // にんき, card is ひとけ
         }
         hits[entry.kind].push({ entry, pos: i, len: variant.length, matched: variant });
       }
