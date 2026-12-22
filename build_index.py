@@ -417,6 +417,13 @@ html = html.replace('<p class="text-base text-sumi bg-gofun border border-suna r
 # book cover hook for dark dimming
 html = html.replace('class="relative aspect-[3/4] w-full rounded-lg overflow-hidden',
                     'class="book-cover relative aspect-[3/4] w-full rounded-lg overflow-hidden', 1)
+# real cover image over the placeholder (placeholder shows again if image fails)
+html = html.replace(
+    'style="background-color: ${book.coverAccent};">',
+    'style="background-color: ${book.coverAccent};">'
+    '<img src="assets/covers/${book.id}.jpg" alt="${book.titleJp}" loading="lazy" '
+    'onerror="this.remove()" '
+    'class="absolute inset-0 z-20 h-full w-full rounded-lg object-cover">', 1)
 
 # scripts before </body>
 scripts = """

@@ -1380,7 +1380,7 @@
 
         return `
           <article onclick="openBookDirectly('${book.id}')" class="group bg-shiro border border-suna hover:border-ai rounded-xl p-3 sm:p-4 shadow-washi hover:shadow-washi-hover transition-all duration-200 cursor-pointer flex flex-col">
-            <div class="book-cover relative aspect-[3/4] w-full rounded-lg overflow-hidden mb-3.5 border border-suna/70 flex flex-col justify-between p-3.5 transition-transform duration-300 group-hover:scale-[1.015]" style="background-color: ${book.coverAccent};">
+            <div class="book-cover relative aspect-[3/4] w-full rounded-lg overflow-hidden mb-3.5 border border-suna/70 flex flex-col justify-between p-3.5 transition-transform duration-300 group-hover:scale-[1.015]" style="background-color: ${book.coverAccent};"><img src="assets/covers/${book.id}.jpg" alt="${book.titleJp}" loading="lazy" onerror="this.remove()" class="absolute inset-0 z-20 h-full w-full rounded-lg object-cover">
               <div class="absolute inset-y-0 left-0 w-2.5" style="background-color: ${book.coverTone};"></div>
 
               <div class="relative z-10 flex items-center justify-between pl-1.5">
