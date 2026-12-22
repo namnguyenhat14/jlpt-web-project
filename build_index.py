@@ -121,7 +121,7 @@ UI_TWEAKS = """
       width: 2.05rem; height: 2.05rem; font-size: 0.95rem; border-radius: 0.65rem;
     }
     #explanation-box { padding: clamp(1.15rem, 2.5vw, 1.7rem); border-radius: 1.25rem; }
-    #explanation-translation, #explanation-detail { font-size: calc(var(--reading-font-size) - 1px); line-height: 1.8; }
+    #explanation-translation, #explanation-detail { font-size: calc(var(--reading-font-size) - 1px); line-height: 1.8; white-space: pre-line; }
     #explanation-verdict { font-size: 0.88rem; }
     #explanation-box button { font-size: 0.95rem; padding: 0.65rem 1.4rem; }
     #practice-header-lesson { font-size: 0.98rem; }
@@ -177,7 +177,7 @@ UI_TWEAKS = """
       outline: 2px solid #FFD43B; outline-offset: 3px;
     }
     #reading-q-options button { padding: 0.85rem 1.1rem; font-size: 1.05rem; }
-    #reading-explanation-detail { font-size: calc(var(--reading-font-size) - 1px); line-height: 1.8; }
+    #reading-explanation-detail { font-size: calc(var(--reading-font-size) - 1px); line-height: 1.8; white-space: pre-line; }
 
     /* Anki */
     #anki-stage .text-4xl { font-size: clamp(2.6rem, 5vw, 3.2rem); }
@@ -424,6 +424,20 @@ html = html.replace(
     '<img src="assets/covers/${book.id}.jpg" alt="${book.titleJp}" loading="lazy" '
     'onerror="this.remove()" '
     'class="absolute inset-0 z-20 h-full w-full rounded-lg object-cover">', 1)
+
+# Anki card back: Hán Việt + formation/note + example translation (enrichment)
+html = html.replace(
+    '<div class="text-lg font-bold text-sumi mb-4">${card.meaning}</div>',
+    '<div class="text-lg font-bold text-sumi mb-1">${card.meaning}</div>'
+    '${card.hanViet ? `<div class="text-sm font-bold text-ai mb-3">漢越：${card.hanViet}</div>` : \'<div class="mb-3"></div>\'}'
+    '${card.formationVi ? `<div class="text-sm text-hai mb-2">${card.formationVi}</div>` : \'\'}',
+    1)
+html = html.replace(
+    '<div class="text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 passage-text">${card.fullExample}</div>',
+    '<div class="text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 passage-text">${card.fullExample}'
+    '${card.exampleVi ? `<span class="block text-hai mt-1.5">${card.exampleVi}</span>` : \'\'}</div>'
+    '${card.noteVi ? `<div class="text-xs text-hai leading-relaxed mt-3 text-left">${card.noteVi}</div>` : \'\'}',
+    1)
 
 # scripts before </body>
 scripts = """

@@ -41,7 +41,10 @@
         const ctx = q.context ? '<span class="reading-context block text-hai mb-3">' + fmt(q.context) + '</span>' : '';
         return { id: q.id, prompt: ctx + fmt(q.question), options: opts.map(esc),
                  answerIndex: Math.max(0, map.indexOf(parseInt(q.answer, 10) - 1)),
-                 translation: '', explanation: q.explanation || ('Đáp án: ' + (q.answerText || '')),
+                 translation: q.translationVi || '',
+                 explanation: [q.explanationVi,
+                               q.explanation && q.explanation !== q.explanationVi ? q.explanation : '']
+                   .filter(Boolean).join('\n\n') || ('Đáp án: ' + (q.answerText || '')),
                  instructionVi: q.type || '' };
       });
     });
@@ -105,8 +108,14 @@
       const data = await loadBook(slug);
       (data.cards || []).forEach(c => cards.push({
         id: c.id, level: slug, word: c.question, reading: c.reading || c.question,
-        meaning: [c.importance, c.pos, c.meaning].filter(Boolean).join(' · ') || (c.explanation || '').slice(0, 200),
-        example: (c.context || '').split('\n')[0] || '', fullExample: c.context || c.explanation || ''
+        meaning: c.meaningVi || [c.importance, c.pos, c.meaning].filter(Boolean).join(' · ')
+                 || (c.explanation || '').slice(0, 200),
+        meaningVi: c.meaningVi || '', hanViet: c.hanViet || '',
+        formationVi: c.formationVi || '', noteVi: c.noteVi || '',
+        exampleJp: c.exampleJp || '', exampleVi: c.exampleVi || '',
+        importance: c.importance || '', pos: c.pos || '',
+        example: c.exampleJp || (c.context || '').split('\n')[0] || '',
+        fullExample: c.exampleJp || c.context || c.explanation || ''
       }));
     }
     ankiSeedCards.length = 0; cards.forEach(c => ankiSeedCards.push(c));
@@ -449,8 +458,8 @@
       hits.map((h, i) => {
         const c = h.entry.card;
         const sub = kind === 'vocab'
-          ? [c.reading, c.pos].filter(Boolean).join(' · ')
-          : vgCleanExplanation(c, kind).split('\n')[0].replace(/^⇒/, '');
+          ? [c.reading, c.hanViet, c.meaningVi || c.pos].filter(Boolean).join(' · ')
+          : (c.meaningVi || vgCleanExplanation(c, kind).split('\n')[0].replace(/^⇒/, ''));
         return '<button class="vg-item" data-vg-kind="' + kind + '" data-vg-idx="' + i + '">' +
           '<span class="flex items-center justify-between gap-2">' +
           '<span class="font-serifJp font-bold text-sumi">' + esc(c.question) + '</span>' +
@@ -488,9 +497,16 @@
           ? '<p class="font-serifJp text-base text-ai mt-1">' + esc(c.reading) + '</p>' : '') +
         '<div class="flex flex-wrap gap-1.5 mt-3">' +
           '<span class="vg-chip">' + (kind === 'vocab' ? '語彙' : '文法') + '</span>' +
+          (c.hanViet ? '<span class="vg-chip">漢越 ' + esc(c.hanViet) + '</span>' : '') +
           (c.pos ? '<span class="vg-chip">' + esc(c.pos) + '</span>' : '') +
           '<span class="vg-chip">' + esc(kind === 'vocab' ? '徹底トレーニング' : '新完全マスター') + '</span></div>' +
       '</div>' +
+      section('Nghĩa', c.meaningVi ? esc(c.meaningVi) : '') +
+      section('Cách nối', c.formationVi ? esc(c.formationVi) : '') +
+      section('Ví dụ', (c.exampleJp || c.exampleVi)
+        ? (c.exampleJp ? '<span class="font-serifJp">' + fmt(c.exampleJp) + '</span>' : '') +
+          (c.exampleVi ? '<span class="block text-hai mt-1">' + esc(c.exampleVi) + '</span>' : '') : '') +
+      section('Lưu ý', c.noteVi ? esc(c.noteVi) : '') +
       section(kind === 'vocab' ? '意味・例' : '例文', c.context ? fmt(c.context) : '') +
       section('解説', expl ? fmt(expl) : '') +
       section('出典', esc(c.lesson || ''));
