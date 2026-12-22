@@ -121,7 +121,7 @@ UI_TWEAKS = """
       width: 2.05rem; height: 2.05rem; font-size: 0.95rem; border-radius: 0.65rem;
     }
     #explanation-box { padding: clamp(1.15rem, 2.5vw, 1.7rem); border-radius: 1.25rem; }
-    #explanation-translation, #explanation-detail { font-size: 1rem; line-height: 1.8; }
+    #explanation-translation, #explanation-detail { font-size: calc(var(--reading-font-size) - 1px); line-height: 1.8; }
     #explanation-verdict { font-size: 0.88rem; }
     #explanation-box button { font-size: 0.95rem; padding: 0.65rem 1.4rem; }
     #practice-header-lesson { font-size: 0.98rem; }
@@ -154,30 +154,30 @@ UI_TWEAKS = """
       font-size: 0.78rem; font-weight: 700; color: #192B52;
       min-width: 2.4em; text-align: right; font-variant-numeric: tabular-nums;
     }
-    #reading-font-slider {
+        .reading-font-slider {
       -webkit-appearance: none; appearance: none;
       width: clamp(6.5rem, 22vw, 10rem); height: 0.45rem;
       border-radius: 9999px; background: #D8E1EE; outline: none; cursor: pointer;
     }
-    #reading-font-slider::-webkit-slider-thumb {
+        .reading-font-slider::-webkit-slider-thumb {
       -webkit-appearance: none; appearance: none;
       width: 1.15rem; height: 1.15rem; border-radius: 9999px;
       background: #192B52; border: 3px solid #FFD43B;
       box-shadow: 0 2px 6px rgba(25, 43, 82, 0.25); cursor: pointer;
     }
-    #reading-font-slider::-moz-range-thumb {
+        .reading-font-slider::-moz-range-thumb {
       width: 0.8rem; height: 0.8rem; border-radius: 9999px;
       background: #192B52; border: 3px solid #FFD43B;
       box-shadow: 0 2px 6px rgba(25, 43, 82, 0.25); cursor: pointer;
     }
-    #reading-font-slider::-moz-range-track {
+        .reading-font-slider::-moz-range-track {
       height: 0.45rem; border-radius: 9999px; background: #D8E1EE;
     }
-    #reading-font-slider:focus-visible {
+        .reading-font-slider:focus-visible {
       outline: 2px solid #FFD43B; outline-offset: 3px;
     }
     #reading-q-options button { padding: 0.85rem 1.1rem; font-size: 1.05rem; }
-    #reading-explanation-detail { font-size: 1rem; line-height: 1.8; }
+    #reading-explanation-detail { font-size: calc(var(--reading-font-size) - 1px); line-height: 1.8; }
 
     /* Anki */
     #anki-stage .text-4xl { font-size: clamp(2.6rem, 5vw, 3.2rem); }
@@ -194,7 +194,83 @@ UI_TWEAKS = """
     @media (min-width: 640px) {
       header nav button { padding-top: 0.5rem; padding-bottom: 0.5rem; }
     }
+
+    /* Passage-like text anywhere (theory examples, listening script,
+       Anki examples) follows the shared reading size */
+    .passage-text { font-size: var(--reading-font-size) !important; line-height: 1.9; }
+
+    /* === Theme palette as CSS variables (Tailwind colors reference these) === */
+    :root {
+      --c-gofun: 234 240 248; --c-shiro: 251 252 254; --c-washiWarm: 230 237 247;
+      --c-sumi: 30 41 59; --c-hai: 90 107 130; --c-ai: 25 43 82; --c-aiHover: 35 59 110;
+      --c-sakura: 255 212 59; --c-sakuraLight: 255 246 214; --c-suna: 203 216 234;
+      --c-matcha: 21 128 61; --c-matchaLight: 220 252 231;
+      --c-beni: 190 18 60; --c-beniLight: 255 228 230;
+      color-scheme: light;
+    }
+    html.dark {
+      --c-gofun: 14 22 38;        /* #0E1626 page */
+      --c-shiro: 26 39 64;        /* #1A2740 cards (also dark text on light accents) */
+      --c-washiWarm: 30 44 71;    /* #1E2C47 callouts */
+      --c-sumi: 232 238 247;      /* #E8EEF7 primary text / light filled pills */
+      --c-hai: 159 176 199;       /* #9FB0C7 secondary text */
+      --c-ai: 138 170 224;        /* #8AAAE0 brand blue readable on dark */
+      --c-aiHover: 163 190 235;   /* #A3BEEB */
+      --c-sakura: 255 212 59;     /* accent kept */
+      --c-sakuraLight: 58 50 20;  /* #3A3214 dark amber tint */
+      --c-suna: 46 64 95;         /* #2E405F borders */
+      --c-matcha: 74 222 128;     /* #4ADE80 correct */
+      --c-matchaLight: 20 52 36;  /* #143424 */
+      --c-beni: 251 113 133;      /* #FB7185 incorrect */
+      --c-beniLight: 64 26 38;    /* #401A26 */
+      color-scheme: dark;
+    }
+    /* Theme toggle button (sun in dark, moon in light) */
+    .theme-toggle-btn .icon-sun { display: none; }
+    html.dark .theme-toggle-btn .icon-sun { display: block; }
+    html.dark .theme-toggle-btn .icon-moon { display: none; }
+
+    /* Dark fixes for hardcoded light surfaces / accents */
+    html.dark #question-prompt-card { background-color: #16223A; box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
+    html.dark #question-options button { box-shadow: 0 3px 12px rgba(0,0,0,0.3); }
+    html.dark #question-options button.bg-shiro { background-color: #1C2A47; }
+    html.dark #question-options button.bg-shiro:hover { background-color: #24365A; }
+    html.dark #auth-modal { background-color: rgba(4, 8, 16, 0.65); }
+    html.dark #auth-modal > div { background-color: #16223A; }
+    html.dark #theory-backdrop, html.dark #stats-backdrop { background-color: rgba(4, 8, 16, 0.6); }
+    html.dark .reading-font-control { background-color: #1C2A47; border-color: #2E405F; }
+    html.dark .reading-font-control label,
+    html.dark .reading-font-control .rf-a-large,
+    html.dark .reading-font-control output { color: #A9C2EC; }
+    html.dark .reading-font-control .rf-a-small { color: #9FB0C7; }
+    html.dark .reading-font-slider { background: #2E405F; }
+    html.dark .reading-font-slider::-webkit-slider-thumb { background: #FFD43B; border-color: #192B52; }
+    html.dark .reading-font-slider::-moz-range-thumb { background: #FFD43B; border-color: #192B52; }
+    html.dark .reading-font-slider::-moz-range-track { background: #2E405F; }
+    /* Yellow filled surfaces keep navy text (light-blue ai would wash out) */
+    html.dark .bg-sakura, html.dark .bg-sakura .text-ai,
+    html.dark .hover\\:bg-sakura:hover, html.dark .hover\\:bg-sakura:hover .text-ai { color: #192B52; }
+    /* Sakura star/logo on light-blue ai fill -> navy for contrast */
+    html.dark .bg-ai .text-sakura, html.dark .bg-ai.text-sakura { color: #192B52; }
+    /* Navy pill banner stays navy; soften its shadow edge on dark */
+    html.dark .navy-pill-banner { background-color: #1E3560; }
+    /* Reading highlights / furigana / scrollbar / waveform / scrub bar */
+    html.dark ruby rt { color: #9FB0C7; }
+    html.dark .editorial-marker { background: linear-gradient(transparent 64%, rgba(251,113,133,0.28) 64%); }
+    html.dark .show-keywords .kw-mark { background: linear-gradient(transparent 55%, rgba(251,113,133,0.28) 55%); box-shadow: inset 0 -2px 0 #FB7185; }
+    html.dark .reading-para-active { background-color: rgba(251,113,133,0.12); border-left-color: #FB7185; }
+    html.dark .reading-underline { text-decoration-color: #FFD43B; }
+    html.dark ::-webkit-scrollbar-track { background: #0E1626; }
+    html.dark ::-webkit-scrollbar-thumb { background: #2E405F; }
+    html.dark ::-webkit-scrollbar-thumb:hover { background: #3D567E; }
+    html.dark .is-playing .wave-bar { background-color: #FFD43B; }
+    html.dark input[type="range"].audio-scrub::-webkit-slider-runnable-track { background: rgba(232,238,247,0.22); }
+    html.dark input[type="range"].audio-scrub::-webkit-slider-thumb { background: #FFD43B; border-color: #0E1626; box-shadow: 0 0 0 1px #FFD43B; }
+    /* Book covers: dim pastel covers slightly so they don't glare */
+    html.dark .book-cover { filter: brightness(0.82) saturate(0.9); }
+    html.dark .shadow-washi, html.dark .shadow-dropdown { box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
 """
+
 html = html.replace("</style>", UI_TWEAKS + "  </style>", 1)
 
 # --- Reading font-size slider: default 17px (~normal text), 14-28px, persisted ---
@@ -206,12 +282,12 @@ html = html.replace(
     1)
 # replace A-/A+ buttons with slider control (same spot, same design language)
 slider = """<div class="reading-font-control">
-                <label for="reading-font-slider">文字サイズ</label>
+                <label>文字サイズ</label>
                 <span class="rf-a-small" aria-hidden="true">A</span>
-                <input id="reading-font-slider" type="range" min="14" max="28" step="1" value="17"
+                <input class="reading-font-slider" type="range" min="14" max="28" step="1" value="17"
                        oninput="setReadingFontSize(this.value)" aria-label="文字サイズ">
                 <span class="rf-a-large" aria-hidden="true">A</span>
-                <output id="reading-font-size-value" for="reading-font-slider">17px</output>
+                <output class="reading-font-size-value">17px</output>
               </div>"""
 html = re.sub(
     r'<button onclick="adjustReadingFontSize\(-1\)"[^>]*>A-</button>\s*'
@@ -230,10 +306,8 @@ html = re.sub(
       document.documentElement.style.setProperty('--reading-font-size', `${size}px`);
       const body = document.getElementById('reading-passage-body');
       if (body) body.style.fontSize = `${size}px`;
-      const sliderEl = document.getElementById('reading-font-slider');
-      if (sliderEl) sliderEl.value = size;
-      const out = document.getElementById('reading-font-size-value');
-      if (out) out.textContent = `${size}px`;
+      document.querySelectorAll('.reading-font-slider').forEach(el => { el.value = size; });
+      document.querySelectorAll('.reading-font-size-value').forEach(el => { el.textContent = `${size}px`; });
       try { localStorage.setItem('washu_reading_font_size_v1', String(size)); } catch (e) {}
     }
 
@@ -245,6 +319,104 @@ html = re.sub(
 html = html.replace(
     "body.style.fontSize = `${practiceState.readingFontSize}px`;",
     "setReadingFontSize(practiceState.readingFontSize);", 1)
+
+
+# --- Dark mode + reading slider everywhere (2026-12-22) ---
+# Tailwind palette -> CSS variables so html.dark remaps every component
+for _name, _hex in [("gofun","#EAF0F8"),("shiro","#FBFCFE"),("washiWarm","#E6EDF7"),
+                    ("sumi","#1E293B"),("hai","#5A6B82"),("ai","#192B52"),("aiHover","#233B6E"),
+                    ("sakura","#FFD43B"),("sakuraLight","#FFF6D6"),("suna","#CBD8EA"),
+                    ("matcha","#15803D"),("matchaLight","#DCFCE7"),("beni","#BE123C"),("beniLight","#FFE4E6")]:
+    html = html.replace(f"{_name}: '{_hex}'", f"{_name}: 'rgb(var(--c-{_name}) / <alpha-value>)'", 1)
+html = html.replace("background-color: #EAF0F8;", "background-color: rgb(var(--c-gofun));", 1)
+html = html.replace("color: #1E293B;", "color: rgb(var(--c-sumi));", 1)
+
+# no-FOUC theme init + toggle (persisted; first visit follows OS)
+theme_script = """<script>
+    (function () {
+      try {
+        var t = localStorage.getItem('washu_theme_v1');
+        if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.classList.add('dark');
+      } catch (e) {}
+    })();
+    function toggleTheme() {
+      var dark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('washu_theme_v1', dark ? 'dark' : 'light'); } catch (e) {}
+      document.querySelectorAll('.theme-toggle-btn').forEach(function (b) {
+        b.setAttribute('aria-pressed', dark ? 'true' : 'false');
+        b.title = dark ? 'ライトモード' : 'ダークモード';
+      });
+    }
+  </script>
+  """
+html = html.replace("<!-- Google Fonts", theme_script + "<!-- Google Fonts", 1)
+
+THEME_BTN = """<button onclick="toggleTheme()" class="theme-toggle-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-ai bg-shiro hover:bg-washiWarm border border-suna shadow-washi transition-all cursor-pointer shrink-0" aria-label="ダークモード切替" aria-pressed="false" title="ダークモード">
+            <svg class="icon-moon w-4.5 h-4.5 w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" /></svg>
+            <svg class="icon-sun w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4" /><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+          </button>
+          """
+# home header: before language switch
+html = html.replace("<!-- Language Switch (JP / VI) -->", THEME_BTN + "<!-- Language Switch (JP / VI) -->", 1)
+# practice header: after theory toggle button
+html = html.replace("""<span data-i18n="theoryBtn">ノート</span>
+        </button>""",
+"""<span data-i18n="theoryBtn">ノート</span>
+        </button>
+        """ + THEME_BTN.strip(), 1)
+# anki header: before mastered pill wrapper
+html = html.replace("""<div class="flex items-center gap-2 text-xs font-bold text-hai">
+          <span class="px-2.5 py-1 rounded-full bg-sakuraLight text-ai border border-sakura" id="anki-mastered-pill">""",
+"""<div class="flex items-center gap-2 text-xs font-bold text-hai">
+          """ + THEME_BTN.strip() + """
+          <span class="px-2.5 py-1 rounded-full bg-sakuraLight text-ai border border-sakura" id="anki-mastered-pill">""", 1)
+
+# reusable font control (same markup/style as reading workspace)
+FONT_CONTROL = """<div class="reading-font-control">
+                <label>文字サイズ</label>
+                <span class="rf-a-small" aria-hidden="true">A</span>
+                <input class="reading-font-slider" type="range" min="14" max="28" step="1" value="17"
+                       oninput="setReadingFontSize(this.value)" aria-label="文字サイズ">
+                <span class="rf-a-large" aria-hidden="true">A</span>
+                <output class="reading-font-size-value">17px</output>
+              </div>"""
+# standard quiz: row above prompt card, shown when passage/context/script present
+html = html.replace("<!-- Question Prompt Card -->",
+  '<div id="quiz-font-row" class="hidden justify-end mb-3">' + FONT_CONTROL + "</div>\n        <!-- Question Prompt Card -->", 1)
+html = html.replace("document.getElementById('question-prompt').innerHTML = q.prompt;",
+  """document.getElementById('question-prompt').innerHTML = q.prompt;
+      const _fontRow = document.getElementById('quiz-font-row');
+      if (_fontRow) {
+        const _hasPassage = (q.prompt && q.prompt.includes('reading-context')) || (q.skillCategory === 'listening' && q.script);
+        _fontRow.classList.toggle('hidden', !_hasPassage);
+        _fontRow.classList.toggle('flex', !!_hasPassage);
+      }""", 1)
+# theory drawer: control above content
+html = html.replace('<div id="theory-content-area"',
+  '<div class="px-5 sm:px-6 pt-4 flex justify-end">' + FONT_CONTROL + '</div>\n    <div id="theory-content-area"', 1)
+# anki: control above stage
+html = html.replace('<!-- Active Anki Stage -->',
+  '<div class="flex justify-end mb-3">' + FONT_CONTROL + '</div>\n      <!-- Active Anki Stage -->', 1)
+
+# passage-like text follows shared size: listening script, theory, anki examples
+html = html.replace('<div id="listening-script-box" class="hidden mt-2 max-h-24',
+                    '<div id="listening-script-box" class="hidden mt-2 max-h-[40vh]', 1)
+html = html.replace('<p class="text-sumi">${line.text}</p>',
+                    '<p class="text-sumi passage-text">${line.text}</p>', 1)
+html = html.replace('<p class="font-serifJp text-sm text-sumi leading-relaxed">${ex.jp}</p>',
+                    '<p class="font-serifJp text-sm text-sumi leading-relaxed passage-text">${ex.jp}</p>', 1)
+html = html.replace('<p class="text-xs text-hai leading-relaxed mb-4">${item.nuance}</p>',
+                    '<p class="text-xs text-hai leading-relaxed mb-4 passage-text">${item.nuance}</p>', 1)
+html = html.replace('<p class="font-serifJp text-xs text-hai bg-gofun/80 px-3 py-2 rounded-lg border border-suna/30">${v.example}</p>',
+                    '<p class="font-serifJp text-xs text-hai bg-gofun/80 px-3 py-2 rounded-lg border border-suna/30 passage-text">${v.example}</p>', 1)
+html = html.replace('<div class="text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3">${card.fullExample}</div>',
+                    '<div class="text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 passage-text">${card.fullExample}</div>', 1)
+html = html.replace('<p class="text-base text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 mb-5">${card.example}</p>',
+                    '<p class="text-base text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 mb-5 passage-text">${card.example}</p>', 1)
+# book cover hook for dark dimming
+html = html.replace('class="relative aspect-[3/4] w-full rounded-lg overflow-hidden',
+                    'class="book-cover relative aspect-[3/4] w-full rounded-lg overflow-hidden', 1)
 
 # scripts before </body>
 scripts = """

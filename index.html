@@ -5,6 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>和習 · JLPT演習</title>
   
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('washu_theme_v1');
+        if (t === 'dark' || (!t && window.matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.classList.add('dark');
+      } catch (e) {}
+    })();
+    function toggleTheme() {
+      var dark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('washu_theme_v1', dark ? 'dark' : 'light'); } catch (e) {}
+      document.querySelectorAll('.theme-toggle-btn').forEach(function (b) {
+        b.setAttribute('aria-pressed', dark ? 'true' : 'false');
+        b.title = dark ? 'ライトモード' : 'ダークモード';
+      });
+    }
+  </script>
   <!-- Google Fonts: Zen Maru Gothic, M PLUS Rounded 1c, Noto Sans JP -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,20 +36,20 @@
       theme: {
         extend: {
           colors: {
-            gofun: '#EAF0F8',     // Soft light background
-            shiro: '#FBFCFE',     // Crisp white card surface
-            washiWarm: '#E6EDF7', // Soft navy-tinted callout surface
-            sumi: '#1E293B',      // Calm dark navy-slate body text
-            hai: '#5A6B82',       // Secondary slate ink
-            ai: '#192B52',        // Deep Navy primary
-            aiHover: '#233B6E',   // Hover Deep Navy
-            sakura: '#FFD43B',    // Warm Star Yellow accent
-            sakuraLight: '#FFF6D6',
-            suna: '#CBD8EA',      // Soft border rule
-            matcha: '#15803D',    // Correct
-            matchaLight: '#DCFCE7',
-            beni: '#BE123C',      // Incorrect
-            beniLight: '#FFE4E6',
+            gofun: 'rgb(var(--c-gofun) / <alpha-value>)',     // Soft light background
+            shiro: 'rgb(var(--c-shiro) / <alpha-value>)',     // Crisp white card surface
+            washiWarm: 'rgb(var(--c-washiWarm) / <alpha-value>)', // Soft navy-tinted callout surface
+            sumi: 'rgb(var(--c-sumi) / <alpha-value>)',      // Calm dark navy-slate body text
+            hai: 'rgb(var(--c-hai) / <alpha-value>)',       // Secondary slate ink
+            ai: 'rgb(var(--c-ai) / <alpha-value>)',        // Deep Navy primary
+            aiHover: 'rgb(var(--c-aiHover) / <alpha-value>)',   // Hover Deep Navy
+            sakura: 'rgb(var(--c-sakura) / <alpha-value>)',    // Warm Star Yellow accent
+            sakuraLight: 'rgb(var(--c-sakuraLight) / <alpha-value>)',
+            suna: 'rgb(var(--c-suna) / <alpha-value>)',      // Soft border rule
+            matcha: 'rgb(var(--c-matcha) / <alpha-value>)',    // Correct
+            matchaLight: 'rgb(var(--c-matchaLight) / <alpha-value>)',
+            beni: 'rgb(var(--c-beni) / <alpha-value>)',      // Incorrect
+            beniLight: 'rgb(var(--c-beniLight) / <alpha-value>)',
           },
           fontFamily: {
             serifJp: ['"Zen Maru Gothic"', '"M PLUS Rounded 1c"', '"Noto Sans JP"', 'sans-serif'],
@@ -53,8 +70,8 @@
   <style>
     /* Clean editorial reading background & rounded Japanese Gothic typography */
     body {
-      background-color: #EAF0F8;
-      color: #1E293B;
+      background-color: rgb(var(--c-gofun));
+      color: rgb(var(--c-sumi));
       font-family: 'Zen Maru Gothic', 'M PLUS Rounded 1c', 'Noto Sans JP', sans-serif;
       line-height: 1.95;
       letter-spacing: 0.03em;
@@ -293,7 +310,7 @@
       width: 2.05rem; height: 2.05rem; font-size: 0.95rem; border-radius: 0.65rem;
     }
     #explanation-box { padding: clamp(1.15rem, 2.5vw, 1.7rem); border-radius: 1.25rem; }
-    #explanation-translation, #explanation-detail { font-size: 1rem; line-height: 1.8; }
+    #explanation-translation, #explanation-detail { font-size: calc(var(--reading-font-size) - 1px); line-height: 1.8; }
     #explanation-verdict { font-size: 0.88rem; }
     #explanation-box button { font-size: 0.95rem; padding: 0.65rem 1.4rem; }
     #practice-header-lesson { font-size: 0.98rem; }
@@ -326,30 +343,30 @@
       font-size: 0.78rem; font-weight: 700; color: #192B52;
       min-width: 2.4em; text-align: right; font-variant-numeric: tabular-nums;
     }
-    #reading-font-slider {
+        .reading-font-slider {
       -webkit-appearance: none; appearance: none;
       width: clamp(6.5rem, 22vw, 10rem); height: 0.45rem;
       border-radius: 9999px; background: #D8E1EE; outline: none; cursor: pointer;
     }
-    #reading-font-slider::-webkit-slider-thumb {
+        .reading-font-slider::-webkit-slider-thumb {
       -webkit-appearance: none; appearance: none;
       width: 1.15rem; height: 1.15rem; border-radius: 9999px;
       background: #192B52; border: 3px solid #FFD43B;
       box-shadow: 0 2px 6px rgba(25, 43, 82, 0.25); cursor: pointer;
     }
-    #reading-font-slider::-moz-range-thumb {
+        .reading-font-slider::-moz-range-thumb {
       width: 0.8rem; height: 0.8rem; border-radius: 9999px;
       background: #192B52; border: 3px solid #FFD43B;
       box-shadow: 0 2px 6px rgba(25, 43, 82, 0.25); cursor: pointer;
     }
-    #reading-font-slider::-moz-range-track {
+        .reading-font-slider::-moz-range-track {
       height: 0.45rem; border-radius: 9999px; background: #D8E1EE;
     }
-    #reading-font-slider:focus-visible {
+        .reading-font-slider:focus-visible {
       outline: 2px solid #FFD43B; outline-offset: 3px;
     }
     #reading-q-options button { padding: 0.85rem 1.1rem; font-size: 1.05rem; }
-    #reading-explanation-detail { font-size: 1rem; line-height: 1.8; }
+    #reading-explanation-detail { font-size: calc(var(--reading-font-size) - 1px); line-height: 1.8; }
 
     /* Anki */
     #anki-stage .text-4xl { font-size: clamp(2.6rem, 5vw, 3.2rem); }
@@ -366,6 +383,81 @@
     @media (min-width: 640px) {
       header nav button { padding-top: 0.5rem; padding-bottom: 0.5rem; }
     }
+
+    /* Passage-like text anywhere (theory examples, listening script,
+       Anki examples) follows the shared reading size */
+    .passage-text { font-size: var(--reading-font-size) !important; line-height: 1.9; }
+
+    /* === Theme palette as CSS variables (Tailwind colors reference these) === */
+    :root {
+      --c-gofun: 234 240 248; --c-shiro: 251 252 254; --c-washiWarm: 230 237 247;
+      --c-sumi: 30 41 59; --c-hai: 90 107 130; --c-ai: 25 43 82; --c-aiHover: 35 59 110;
+      --c-sakura: 255 212 59; --c-sakuraLight: 255 246 214; --c-suna: 203 216 234;
+      --c-matcha: 21 128 61; --c-matchaLight: 220 252 231;
+      --c-beni: 190 18 60; --c-beniLight: 255 228 230;
+      color-scheme: light;
+    }
+    html.dark {
+      --c-gofun: 14 22 38;        /* #0E1626 page */
+      --c-shiro: 26 39 64;        /* #1A2740 cards (also dark text on light accents) */
+      --c-washiWarm: 30 44 71;    /* #1E2C47 callouts */
+      --c-sumi: 232 238 247;      /* #E8EEF7 primary text / light filled pills */
+      --c-hai: 159 176 199;       /* #9FB0C7 secondary text */
+      --c-ai: 138 170 224;        /* #8AAAE0 brand blue readable on dark */
+      --c-aiHover: 163 190 235;   /* #A3BEEB */
+      --c-sakura: 255 212 59;     /* accent kept */
+      --c-sakuraLight: 58 50 20;  /* #3A3214 dark amber tint */
+      --c-suna: 46 64 95;         /* #2E405F borders */
+      --c-matcha: 74 222 128;     /* #4ADE80 correct */
+      --c-matchaLight: 20 52 36;  /* #143424 */
+      --c-beni: 251 113 133;      /* #FB7185 incorrect */
+      --c-beniLight: 64 26 38;    /* #401A26 */
+      color-scheme: dark;
+    }
+    /* Theme toggle button (sun in dark, moon in light) */
+    .theme-toggle-btn .icon-sun { display: none; }
+    html.dark .theme-toggle-btn .icon-sun { display: block; }
+    html.dark .theme-toggle-btn .icon-moon { display: none; }
+
+    /* Dark fixes for hardcoded light surfaces / accents */
+    html.dark #question-prompt-card { background-color: #16223A; box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
+    html.dark #question-options button { box-shadow: 0 3px 12px rgba(0,0,0,0.3); }
+    html.dark #question-options button.bg-shiro { background-color: #1C2A47; }
+    html.dark #question-options button.bg-shiro:hover { background-color: #24365A; }
+    html.dark #auth-modal { background-color: rgba(4, 8, 16, 0.65); }
+    html.dark #auth-modal > div { background-color: #16223A; }
+    html.dark #theory-backdrop, html.dark #stats-backdrop { background-color: rgba(4, 8, 16, 0.6); }
+    html.dark .reading-font-control { background-color: #1C2A47; border-color: #2E405F; }
+    html.dark .reading-font-control label,
+    html.dark .reading-font-control .rf-a-large,
+    html.dark .reading-font-control output { color: #A9C2EC; }
+    html.dark .reading-font-control .rf-a-small { color: #9FB0C7; }
+    html.dark .reading-font-slider { background: #2E405F; }
+    html.dark .reading-font-slider::-webkit-slider-thumb { background: #FFD43B; border-color: #192B52; }
+    html.dark .reading-font-slider::-moz-range-thumb { background: #FFD43B; border-color: #192B52; }
+    html.dark .reading-font-slider::-moz-range-track { background: #2E405F; }
+    /* Yellow filled surfaces keep navy text (light-blue ai would wash out) */
+    html.dark .bg-sakura, html.dark .bg-sakura .text-ai,
+    html.dark .hover\:bg-sakura:hover, html.dark .hover\:bg-sakura:hover .text-ai { color: #192B52; }
+    /* Sakura star/logo on light-blue ai fill -> navy for contrast */
+    html.dark .bg-ai .text-sakura, html.dark .bg-ai.text-sakura { color: #192B52; }
+    /* Navy pill banner stays navy; soften its shadow edge on dark */
+    html.dark .navy-pill-banner { background-color: #1E3560; }
+    /* Reading highlights / furigana / scrollbar / waveform / scrub bar */
+    html.dark ruby rt { color: #9FB0C7; }
+    html.dark .editorial-marker { background: linear-gradient(transparent 64%, rgba(251,113,133,0.28) 64%); }
+    html.dark .show-keywords .kw-mark { background: linear-gradient(transparent 55%, rgba(251,113,133,0.28) 55%); box-shadow: inset 0 -2px 0 #FB7185; }
+    html.dark .reading-para-active { background-color: rgba(251,113,133,0.12); border-left-color: #FB7185; }
+    html.dark .reading-underline { text-decoration-color: #FFD43B; }
+    html.dark ::-webkit-scrollbar-track { background: #0E1626; }
+    html.dark ::-webkit-scrollbar-thumb { background: #2E405F; }
+    html.dark ::-webkit-scrollbar-thumb:hover { background: #3D567E; }
+    html.dark .is-playing .wave-bar { background-color: #FFD43B; }
+    html.dark input[type="range"].audio-scrub::-webkit-slider-runnable-track { background: rgba(232,238,247,0.22); }
+    html.dark input[type="range"].audio-scrub::-webkit-slider-thumb { background: #FFD43B; border-color: #0E1626; box-shadow: 0 0 0 1px #FFD43B; }
+    /* Book covers: dim pastel covers slightly so they don't glare */
+    html.dark .book-cover { filter: brightness(0.82) saturate(0.9); }
+    html.dark .shadow-washi, html.dark .shadow-dropdown { box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
   </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-sakuraLight selection:text-sumi">
@@ -409,6 +501,10 @@
 
           <div class="h-4 w-[1px] bg-suna mx-0.5"></div>
 
+          <button onclick="toggleTheme()" class="theme-toggle-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-ai bg-shiro hover:bg-washiWarm border border-suna shadow-washi transition-all cursor-pointer shrink-0" aria-label="ダークモード切替" aria-pressed="false" title="ダークモード">
+            <svg class="icon-moon w-4.5 h-4.5 w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" /></svg>
+            <svg class="icon-sun w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4" /><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+          </button>
           <!-- Language Switch (JP / VI) -->
           <div class="inline-flex rounded-full bg-shiro p-0.5 border border-suna" role="group" aria-label="Language Switch">
             <button onclick="setLanguage('jp')" class="lang-btn-jp px-2.5 py-1 text-[11px] font-bold rounded-full bg-ai text-shiro transition-all cursor-pointer">
@@ -620,6 +716,10 @@
           <span>★</span>
           <span data-i18n="theoryBtn">ノート</span>
         </button>
+        <button onclick="toggleTheme()" class="theme-toggle-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-ai bg-shiro hover:bg-washiWarm border border-suna shadow-washi transition-all cursor-pointer shrink-0" aria-label="ダークモード切替" aria-pressed="false" title="ダークモード">
+            <svg class="icon-moon w-4.5 h-4.5 w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" /></svg>
+            <svg class="icon-sun w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4" /><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+          </button>
       </div>
 
       <!-- Thin Progress Bar -->
@@ -680,11 +780,19 @@
             </button>
             <button id="script-furigana-btn" onclick="toggleScriptFurigana()" class="text-[10px] font-medium text-hai hover:text-ai cursor-pointer">ふりがな: ON</button>
           </div>
-          <div id="listening-script-box" class="hidden mt-2 max-h-24 overflow-y-auto space-y-1.5 text-xs pr-1">
+          <div id="listening-script-box" class="hidden mt-2 max-h-[40vh] overflow-y-auto space-y-1.5 text-xs pr-1">
             <div id="listening-script-lines" class="space-y-1.5"></div>
           </div>
         </div>
 
+        <div id="quiz-font-row" class="hidden justify-end mb-3"><div class="reading-font-control">
+                <label>文字サイズ</label>
+                <span class="rf-a-small" aria-hidden="true">A</span>
+                <input class="reading-font-slider" type="range" min="14" max="28" step="1" value="17"
+                       oninput="setReadingFontSize(this.value)" aria-label="文字サイズ">
+                <span class="rf-a-large" aria-hidden="true">A</span>
+                <output class="reading-font-size-value">17px</output>
+              </div></div>
         <!-- Question Prompt Card -->
         <div id="question-prompt-card" class="relative bg-shiro border border-suna rounded-2xl p-4 sm:p-5 shadow-washi mb-3 overflow-hidden">
           <div class="relative z-10">
@@ -762,12 +870,12 @@
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <div class="reading-font-control">
-                <label for="reading-font-slider">文字サイズ</label>
+                <label>文字サイズ</label>
                 <span class="rf-a-small" aria-hidden="true">A</span>
-                <input id="reading-font-slider" type="range" min="14" max="28" step="1" value="17"
+                <input class="reading-font-slider" type="range" min="14" max="28" step="1" value="17"
                        oninput="setReadingFontSize(this.value)" aria-label="文字サイズ">
                 <span class="rf-a-large" aria-hidden="true">A</span>
-                <output id="reading-font-size-value" for="reading-font-slider">17px</output>
+                <output class="reading-font-size-value">17px</output>
               </div>
               <button id="reading-furigana-btn" onclick="toggleReadingFurigana()" class="px-2.5 py-1 rounded bg-sumi text-shiro border border-sumi text-[11px] font-semibold cursor-pointer">ふりがな</button>
               <button id="reading-keyword-btn" onclick="toggleReadingKeywords()" class="px-2.5 py-1 rounded bg-shiro text-hai border border-suna text-[11px] font-semibold hover:text-sumi cursor-pointer">重要語</button>
@@ -818,6 +926,10 @@
         </div>
 
         <div class="flex items-center gap-2 text-xs font-bold text-hai">
+          <button onclick="toggleTheme()" class="theme-toggle-btn inline-flex items-center justify-center w-9 h-9 rounded-full text-ai bg-shiro hover:bg-washiWarm border border-suna shadow-washi transition-all cursor-pointer shrink-0" aria-label="ダークモード切替" aria-pressed="false" title="ダークモード">
+            <svg class="icon-moon w-4.5 h-4.5 w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" /></svg>
+            <svg class="icon-sun w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4" /><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+          </button>
           <span class="px-2.5 py-1 rounded-full bg-sakuraLight text-ai border border-sakura" id="anki-mastered-pill">習得 0</span>
         </div>
       </div>
@@ -871,6 +983,14 @@
         </div>
       </div>
 
+      <div class="flex justify-end mb-3"><div class="reading-font-control">
+                <label>文字サイズ</label>
+                <span class="rf-a-small" aria-hidden="true">A</span>
+                <input class="reading-font-slider" type="range" min="14" max="28" step="1" value="17"
+                       oninput="setReadingFontSize(this.value)" aria-label="文字サイズ">
+                <span class="rf-a-large" aria-hidden="true">A</span>
+                <output class="reading-font-size-value">17px</output>
+              </div></div>
       <!-- Active Anki Stage -->
       <div id="anki-stage"></div>
 
@@ -932,6 +1052,14 @@
       </button>
     </div>
 
+    <div class="px-5 sm:px-6 pt-4 flex justify-end"><div class="reading-font-control">
+                <label>文字サイズ</label>
+                <span class="rf-a-small" aria-hidden="true">A</span>
+                <input class="reading-font-slider" type="range" min="14" max="28" step="1" value="17"
+                       oninput="setReadingFontSize(this.value)" aria-label="文字サイズ">
+                <span class="rf-a-large" aria-hidden="true">A</span>
+                <output class="reading-font-size-value">17px</output>
+              </div></div>
     <div id="theory-content-area" class="p-5 sm:p-6 flex-1 overflow-y-auto space-y-4"></div>
   </aside>
 
@@ -1252,7 +1380,7 @@
 
         return `
           <article onclick="openBookDirectly('${book.id}')" class="group bg-shiro border border-suna hover:border-ai rounded-xl p-3 sm:p-4 shadow-washi hover:shadow-washi-hover transition-all duration-200 cursor-pointer flex flex-col">
-            <div class="relative aspect-[3/4] w-full rounded-lg overflow-hidden mb-3.5 border border-suna/70 flex flex-col justify-between p-3.5 transition-transform duration-300 group-hover:scale-[1.015]" style="background-color: ${book.coverAccent};">
+            <div class="book-cover relative aspect-[3/4] w-full rounded-lg overflow-hidden mb-3.5 border border-suna/70 flex flex-col justify-between p-3.5 transition-transform duration-300 group-hover:scale-[1.015]" style="background-color: ${book.coverAccent};">
               <div class="absolute inset-y-0 left-0 w-2.5" style="background-color: ${book.coverTone};"></div>
 
               <div class="relative z-10 flex items-center justify-between pl-1.5">
@@ -1606,6 +1734,12 @@
 
       document.getElementById('question-instruction').textContent = currentLang === 'jp' ? '（　　）に入る最も適当なものを選べ。' : 'Chọn đáp án đúng:';
       document.getElementById('question-prompt').innerHTML = q.prompt;
+      const _fontRow = document.getElementById('quiz-font-row');
+      if (_fontRow) {
+        const _hasPassage = (q.prompt && q.prompt.includes('reading-context')) || (q.skillCategory === 'listening' && q.script);
+        _fontRow.classList.toggle('hidden', !_hasPassage);
+        _fontRow.classList.toggle('flex', !!_hasPassage);
+      }
 
       optionsContainer.innerHTML = q.options.map((optText, idx) => {
         let cardStyle = 'bg-shiro hover:bg-gofun border-suna text-sumi';
@@ -1859,11 +1993,11 @@
             <h4 class="font-serifJp text-lg font-bold text-sumi mb-2.5 pl-1">${item.pattern}</h4>
             <div class="px-3.5 py-2 rounded-xl bg-washiWarm border border-suna/50 font-serifJp text-xs sm:text-sm font-medium text-sumi mb-3">${item.structure}</div>
             <p class="text-sm font-semibold text-sumi mb-1.5">${item.meaning}</p>
-            <p class="text-xs text-hai leading-relaxed mb-4">${item.nuance}</p>
+            <p class="text-xs text-hai leading-relaxed mb-4 passage-text">${item.nuance}</p>
             <div class="space-y-2.5 pt-3 border-t border-suna/30">
               ${item.examples.map(ex => `
                 <div class="pl-3 border-l-2 border-sumi/30">
-                  <p class="font-serifJp text-sm text-sumi leading-relaxed">${ex.jp}</p>
+                  <p class="font-serifJp text-sm text-sumi leading-relaxed passage-text">${ex.jp}</p>
                   <p class="text-xs text-hai mt-0.5">${ex.vi}</p>
                 </div>
               `).join('')}
@@ -1885,7 +2019,7 @@
               <span class="px-2 py-0.5 rounded text-[10px] font-medium bg-gofun border border-suna/40 text-hai">${v.pos}</span>
             </div>
             <p class="text-sm font-medium text-sumi mb-2">${v.meaning}</p>
-            <p class="font-serifJp text-xs text-hai bg-gofun/80 px-3 py-2 rounded-lg border border-suna/30">${v.example}</p>
+            <p class="font-serifJp text-xs text-hai bg-gofun/80 px-3 py-2 rounded-lg border border-suna/30 passage-text">${v.example}</p>
           </div>
         `).join('');
       }
@@ -1945,7 +2079,7 @@
       document.getElementById('listening-script-lines').innerHTML = (q.script || []).map((line, i) => `
         <div class="flex items-start gap-2.5 px-3 py-2 rounded-xl border transition-colors ${i === practiceState.currentScriptLineIdx ? 'bg-sakuraLight/60 border-sakura' : 'bg-shiro border-suna/40'}">
           <span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${line.speaker === 'M' ? 'bg-sumi text-shiro' : 'bg-sakura text-shiro'}">${line.speaker}</span>
-          <p class="text-sumi">${line.text}</p>
+          <p class="text-sumi passage-text">${line.text}</p>
         </div>
       `).join('');
     }
@@ -2170,10 +2304,8 @@
       document.documentElement.style.setProperty('--reading-font-size', `${size}px`);
       const body = document.getElementById('reading-passage-body');
       if (body) body.style.fontSize = `${size}px`;
-      const sliderEl = document.getElementById('reading-font-slider');
-      if (sliderEl) sliderEl.value = size;
-      const out = document.getElementById('reading-font-size-value');
-      if (out) out.textContent = `${size}px`;
+      document.querySelectorAll('.reading-font-slider').forEach(el => { el.value = size; });
+      document.querySelectorAll('.reading-font-size-value').forEach(el => { el.textContent = `${size}px`; });
       try { localStorage.setItem('washu_reading_font_size_v1', String(size)); } catch (e) {}
     }
 
@@ -2445,7 +2577,7 @@
                 <div class="my-auto">
                   <div class="text-2xl font-bold text-ai mb-1">${card.word} <span class="text-base font-medium text-hai">（${card.reading}）</span></div>
                   <div class="text-lg font-bold text-sumi mb-4">${card.meaning}</div>
-                  <div class="text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3">${card.fullExample}</div>
+                  <div class="text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 passage-text">${card.fullExample}</div>
                 </div>
               </div>
             </div>
@@ -2466,7 +2598,7 @@
           <div class="bg-shiro border border-suna rounded-3xl p-6 sm:p-10 shadow-washi">
             <span class="px-2.5 py-0.5 rounded-full bg-sakuraLight text-ai text-xs font-bold border border-sakura">${card.level} · 入力テスト</span>
             <p class="text-lg font-bold text-ai mt-4 mb-2">${card.meaning}</p>
-            <p class="text-base text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 mb-5">${card.example}</p>
+            <p class="text-base text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 mb-5 passage-text">${card.example}</p>
             <div class="flex flex-col sm:flex-row gap-2.5 mb-4">
               <input id="anki-typing-input" type="text" placeholder="漢字またはかなで入力..." class="flex-1 px-4 py-3 rounded-xl bg-gofun border border-suna text-sm text-sumi focus:outline-none focus:border-ai" onkeydown="if(event.key==='Enter') checkAnkiTyping()" />
               <button onclick="showAnkiHint()" class="px-4 py-3 rounded-xl bg-shiro border border-suna text-xs font-bold text-hai hover:text-ai cursor-pointer">ヒント</button>
