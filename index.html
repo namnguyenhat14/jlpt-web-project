@@ -1802,18 +1802,38 @@
           verdictEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-beni"></span> ${currentLang === 'jp' ? '不正解' : 'Sai'}`;
         }
 
-        document.getElementById('explanation-answer').textContent =
+        const isListeningQuestion = q.skillCategory === 'listening' ||
+          /^Listening/.test(q.instructionVi || '') ||
+          /聴解/.test(q.lessonName || q.lesson || '');
+        const answerEl = document.getElementById('explanation-answer');
+        const translationEl = document.getElementById('explanation-translation');
+        const detailEl = document.getElementById('explanation-detail');
+        answerEl.textContent = isListeningQuestion ? '' :
           (currentLang === 'jp' ? '正解：' : 'Đáp án đúng: ') + (q.answerIndex + 1) +
           (q.answerText ? '. ' + q.answerText : '');
-        document.getElementById('explanation-translation').textContent = q.translation;
-        document.getElementById('explanation-detail').textContent = q.explanation;
+        translationEl.textContent = isListeningQuestion ? '' : q.translation;
+        detailEl.textContent = isListeningQuestion ? '' : q.explanation;
+        [answerEl, translationEl, detailEl].forEach(el =>
+          el.classList.toggle('hidden', isListeningQuestion));
 
         const nextLabel = document.getElementById('next-question-label');
         nextLabel.textContent = (practiceState.currentIndex === total - 1) ? t.finishSessionBtn : t.nextQuestionBtn;
 
-        expBox.classList.remove('hidden');
+        expBox.classList.toggle('hidden', isListeningQuestion);
+        const navNextBtn = document.getElementById('question-next-btn');
+        if (navNextBtn) {
+          navNextBtn.disabled = !isListeningQuestion &&
+            practiceState.currentIndex >= total - 1;
+          navNextBtn.onclick = isListeningQuestion
+            ? () => nextQuestion() : () => navigateQuestion(1);
+        }
       } else {
         expBox.classList.add('hidden');
+        const navNextBtn = document.getElementById('question-next-btn');
+        if (navNextBtn) {
+          navNextBtn.disabled = practiceState.currentIndex >= total - 1;
+          navNextBtn.onclick = () => navigateQuestion(1);
+        }
       }
     }
 
@@ -2817,7 +2837,10 @@
           correctBtn.className = 'p-4 rounded-xl bg-matchaLight border-2 border-matcha text-left text-sm font-bold text-matcha cursor-default';
       }
       const panel = document.getElementById('anki-quiz-explanation');
-      if (panel && card) {
+      if (panel && ankiState.mode === 'listening') {
+        panel.innerHTML = '';
+        panel.classList.add('hidden');
+      } else if (panel && card) {
         panel.innerHTML = '';
         const add = (tag, cls, text) => {
           const el = document.createElement(tag);

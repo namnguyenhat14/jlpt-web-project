@@ -805,6 +805,70 @@ _rep("""      saveAnkiSrs();
       document.getElementById('anki-quiz-next').classList.remove('hidden');
     }""")
 
+# Listening questions: no explanation for now (user, 2026-12-25). Text
+# questions (vocab/grammar/reading) keep the box above unchanged. For
+# listening, hide the whole explanation box (and clear its text so nothing
+# stale can surface); the correct/wrong highlighting on the options stays.
+# The box also held the next/finish button, so enable the persistent nav
+# next button for an answered listening question (incl. the last one, where
+# it finishes the session via nextQuestion()).
+_rep("""        document.getElementById('explanation-answer').textContent =
+          (currentLang === 'jp' ? '正解：' : 'Đáp án đúng: ') + (q.answerIndex + 1) +
+          (q.answerText ? '. ' + q.answerText : '');
+        document.getElementById('explanation-translation').textContent = q.translation;
+        document.getElementById('explanation-detail').textContent = q.explanation;
+
+        const nextLabel = document.getElementById('next-question-label');
+        nextLabel.textContent = (practiceState.currentIndex === total - 1) ? t.finishSessionBtn : t.nextQuestionBtn;
+
+        expBox.classList.remove('hidden');
+      } else {
+        expBox.classList.add('hidden');
+      }""",
+     """        const isListeningQuestion = q.skillCategory === 'listening' ||
+          /^Listening/.test(q.instructionVi || '') ||
+          /聴解/.test(q.lessonName || q.lesson || '');
+        const answerEl = document.getElementById('explanation-answer');
+        const translationEl = document.getElementById('explanation-translation');
+        const detailEl = document.getElementById('explanation-detail');
+        answerEl.textContent = isListeningQuestion ? '' :
+          (currentLang === 'jp' ? '正解：' : 'Đáp án đúng: ') + (q.answerIndex + 1) +
+          (q.answerText ? '. ' + q.answerText : '');
+        translationEl.textContent = isListeningQuestion ? '' : q.translation;
+        detailEl.textContent = isListeningQuestion ? '' : q.explanation;
+        [answerEl, translationEl, detailEl].forEach(el =>
+          el.classList.toggle('hidden', isListeningQuestion));
+
+        const nextLabel = document.getElementById('next-question-label');
+        nextLabel.textContent = (practiceState.currentIndex === total - 1) ? t.finishSessionBtn : t.nextQuestionBtn;
+
+        expBox.classList.toggle('hidden', isListeningQuestion);
+        const navNextBtn = document.getElementById('question-next-btn');
+        if (navNextBtn) {
+          navNextBtn.disabled = !isListeningQuestion &&
+            practiceState.currentIndex >= total - 1;
+          navNextBtn.onclick = isListeningQuestion
+            ? () => nextQuestion() : () => navigateQuestion(1);
+        }
+      } else {
+        expBox.classList.add('hidden');
+        const navNextBtn = document.getElementById('question-next-btn');
+        if (navNextBtn) {
+          navNextBtn.disabled = practiceState.currentIndex >= total - 1;
+          navNextBtn.onclick = () => navigateQuestion(1);
+        }
+      }""")
+
+# Anki listening mode: same rule — no explanation panel; option highlighting
+# and the separate next-card button stay. Anki quiz (text) is unchanged.
+_rep("""      const panel = document.getElementById('anki-quiz-explanation');
+      if (panel && card) {""",
+     """      const panel = document.getElementById('anki-quiz-explanation');
+      if (panel && ankiState.mode === 'listening') {
+        panel.innerHTML = '';
+        panel.classList.add('hidden');
+      } else if (panel && card) {""")
+
 # scripts before </body>
 scripts = """
     <script>try { setReadingFontSize(practiceState.readingFontSize); } catch (e) {}</script>
