@@ -140,6 +140,7 @@
                    ? { skillCategory: 'listening', script: listening.script.map(l => ({ speaker: l.speaker, text: esc(l.text) })), durationSec: listening.durationSec }
                    : {}),
                  answerIndex: Math.max(0, map.indexOf(parseInt(q.answer, 10) - 1)),
+                 answerText: q.answerText || '',
                  translation: q.translationVi || '',
                  explanation: [q.explanationVi, cleanBookExplanation(slug, q.explanation)]
                    .filter(Boolean).join('\n\n') || (tr('answer') + (q.answerText || '')),

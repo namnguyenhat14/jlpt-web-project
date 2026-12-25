@@ -696,6 +696,115 @@ html = html.replace("""    function setupKeyboardShortcuts() {
       });
     }""", 1)
 
+# --- Explanation immediately after answering (2026-12-25) ---
+# Root cause found: the supplied UI contains TWO nested divs with
+# id="explanation-box" (an empty unclosed outer one wrapping the real box).
+# getElementById returned the empty outer div, so selecting an answer only
+# unhid an empty padded box and the verdict/translation/explanation inside
+# stayed hidden in standard + listening + review-wrong modes. Remove the
+# stray outer div so the real box is the one toggled.
+def _rep(old, new):
+    global html
+    assert old in html, f"patch anchor missing: {old[:80]!r}"
+    html = html.replace(old, new, 1)
+
+_rep('''        <!-- Explanation Box -->
+        <div id="explanation-box" class="hidden bg-washiWarm border border-suna rounded-2xl p-4 shadow-washi">
+
+        <!-- Explanation Box -->''',
+     '''        <!-- Explanation Box -->''')
+assert html.count('id="explanation-box"') == 1
+
+# standard/listening box: explicit correct-answer line above translation
+_rep('<p id="explanation-translation" class="text-xs sm:text-sm font-medium text-sumi mb-2"></p>',
+     '<p id="explanation-answer" class="text-sm sm:text-base font-bold text-ai mb-2"></p>\n'
+     '          <p id="explanation-translation" class="text-xs sm:text-sm font-medium text-sumi mb-2"></p>')
+_rep("""        document.getElementById('explanation-translation').textContent = q.translation;""",
+     """        document.getElementById('explanation-answer').textContent =
+          (currentLang === 'jp' ? '正解：' : 'Đáp án đúng: ') + (q.answerIndex + 1) +
+          (q.answerText ? '. ' + q.answerText : '');
+        document.getElementById('explanation-translation').textContent = q.translation;""")
+
+# reading box: same correct answer + translation (was explanation only, and
+# evidence badge printed "第undefined段落" when no evidence paragraph)
+_rep('<p id="reading-explanation-detail" class="text-xs text-hai leading-relaxed mb-3"></p>',
+     '<p id="reading-explanation-answer" class="text-sm font-bold text-ai mb-2"></p>\n'
+     '            <p id="reading-explanation-translation" class="text-xs sm:text-sm font-medium text-sumi mb-2"></p>\n'
+     '            <p id="reading-explanation-detail" class="text-xs text-hai leading-relaxed mb-3"></p>')
+_rep("""        document.getElementById('reading-evidence-badge').textContent = `根拠: 第${q.evidenceParagraph}段落`;
+        document.getElementById('reading-explanation-detail').textContent = q.explanation;""",
+     """        const evBadge = document.getElementById('reading-evidence-badge');
+        evBadge.textContent = q.evidenceParagraph ? `根拠: 第${q.evidenceParagraph}段落` : '';
+        evBadge.classList.toggle('hidden', !q.evidenceParagraph);
+        document.getElementById('reading-explanation-answer').textContent =
+          (currentLang === 'jp' ? '正解：' : 'Đáp án đúng: ') + (q.answerIndex + 1) +
+          (q.answerText ? '. ' + q.answerText : '');
+        document.getElementById('reading-explanation-translation').textContent = q.translation || '';
+        document.getElementById('reading-explanation-detail').textContent = q.explanation;""")
+
+# Anki quiz/listening: explanation panel below the options, filled on answer
+# (previously only the clicked button changed colour). Correct option is
+# also highlighted when the pick was wrong.
+_rep('<div id="anki-quiz-next" class="hidden mt-5 flex justify-end">',
+     '<div id="anki-quiz-explanation" class="hidden mt-5 bg-washiWarm border border-suna rounded-2xl p-4 sm:p-5 text-left"></div>\n'
+     '            <div id="anki-quiz-next" class="hidden mt-5 flex justify-end">')
+_rep("""      saveAnkiSrs();
+      document.getElementById('anki-quiz-next').classList.remove('hidden');
+    }""",
+     """      saveAnkiSrs();
+      const optsBox = document.getElementById('anki-quiz-options');
+      if (optsBox) {
+        [...optsBox.children].forEach(b => { b.disabled = true; b.classList.add('cursor-default'); });
+        const correctBtn = [...optsBox.children].find(b =>
+          (b.getAttribute('onclick') || '').includes(`answerAnkiQuiz('${correctId}'`));
+        if (correctBtn && !ok)
+          correctBtn.className = 'p-4 rounded-xl bg-matchaLight border-2 border-matcha text-left text-sm font-bold text-matcha cursor-default';
+      }
+      const panel = document.getElementById('anki-quiz-explanation');
+      if (panel && card) {
+        panel.innerHTML = '';
+        const add = (tag, cls, text) => {
+          const el = document.createElement(tag);
+          el.className = cls; el.textContent = text; panel.appendChild(el); return el;
+        };
+        add('div', `text-xs font-bold uppercase tracking-wider mb-2 ${ok ? 'text-matcha' : 'text-beni'}`,
+            ok ? '正解' : '不正解');
+        add('div', 'text-lg font-bold text-ai mb-1',
+            card.word + (card.reading && card.reading !== card.word ? `（${card.reading}）` : ''));
+        const senses = (card.sensesVi && card.sensesVi.length) ? card.sensesVi
+          : (card.meaning ? [card.meaning] : []);
+        if (senses.length) {
+          add('div', 'text-[10px] font-bold uppercase tracking-[0.18em] text-hai mt-3 mb-1', '意味');
+          if (senses.length > 1) {
+            const ol = add('ol', 'list-decimal pl-5 space-y-1 text-sm font-bold text-sumi', '');
+            senses.forEach(s => { const li = document.createElement('li');
+              li.textContent = s; ol.appendChild(li); });
+          } else add('div', 'text-sm font-bold text-sumi', senses[0]);
+        }
+        if (card.hanViet) add('div', 'text-sm font-bold text-ai mt-2',
+          (currentLang === 'vi' ? 'Hán Việt：' : '漢越：') + card.hanViet);
+        if (card.formationVi) add('div', 'text-sm text-hai mt-2', card.formationVi);
+        const exs = (card.examples && card.examples.length) ? card.examples
+          : (card.fullExample ? [{ jp: card.fullExample, vi: card.exampleVi || '' }] : []);
+        if (exs.length) {
+          add('div', 'text-[10px] font-bold uppercase tracking-[0.18em] text-hai mt-3 mb-1.5', '例文');
+          exs.forEach(ex => {
+            const box = add('div', 'text-sm text-sumi bg-gofun border border-suna rounded-xl px-4 py-3 mb-2 passage-text', ex.jp || '');
+            if (ex.vi) { const sp = document.createElement('span');
+              sp.className = 'block text-hai mt-1.5'; sp.textContent = ex.vi; box.appendChild(sp); }
+          });
+        }
+        if (card.noteVi) add('div', 'text-xs text-hai leading-relaxed mt-2', card.noteVi);
+        if (card.explanationJp) {
+          add('div', 'text-[10px] font-bold uppercase tracking-[0.18em] text-hai mt-3 mb-1.5', '解説');
+          // explanationJp is pre-escaped/formatted by integration.js fmt()
+          add('div', 'text-sm text-sumi leading-relaxed passage-text', '').innerHTML = card.explanationJp;
+        }
+        panel.classList.remove('hidden');
+      }
+      document.getElementById('anki-quiz-next').classList.remove('hidden');
+    }""")
+
 # scripts before </body>
 scripts = """
     <script>try { setReadingFontSize(practiceState.readingFontSize); } catch (e) {}</script>
