@@ -388,6 +388,9 @@ FONT_CONTROL = """<div class="reading-font-control">
                 <span class="rf-a-large" aria-hidden="true">A</span>
                 <output class="reading-font-size-value">17px</output>
               </div>"""
+# per-question skillCategory (listening in yosou) wins over the book's
+html = html.replace("skillCategory: book.skillCategory || 'grammar',",
+                    "skillCategory: q.skillCategory || book.skillCategory || 'grammar',")
 # standard quiz: row above prompt card, shown when passage/context/script present
 html = html.replace("<!-- Question Prompt Card -->",
   '<div id="quiz-font-row" class="hidden justify-end mb-3">' + FONT_CONTROL + "</div>\n        <!-- Question Prompt Card -->", 1)

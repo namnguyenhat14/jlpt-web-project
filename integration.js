@@ -69,6 +69,58 @@
   }
 
   /* ---------- data loading (lazy per book) ---------- */
+  // q.explanation mixes real book 解説 with extraction/provenance notes
+  // ("解答 printed p.242", "choices copied in source order", "正解：b", …).
+  // Only learner-facing parts may reach the explanation box: the book's own
+  // 解説 (yosou), completed sentences (【語順】/正しい語順/完成文), and
+  // tettei's 言い換え例 / ※ notes. Everything else stays in the data only.
+  function cleanBookExplanation(slug, raw) {
+    const e = String(raw || '').trim();
+    if (!e) return '';
+    if (slug === 'yosou') return e;
+    if (e.startsWith('【語順】')) return e;
+    if (e.startsWith('正しい語順')) return '【語順】' + e.replace(/^正しい語順(?:（派生）)?[:：]/, '');
+    if (e.startsWith('完成文')) return '【語順】' + e.replace(/^完成文(?:（derived）)?[:：]/, '');
+    if (slug === 'tettei') {
+      const parts = [];
+      const ii = e.match(/言い換え例[:： ]?[^※]*/);
+      if (ii) parts.push(ii[0].trim().replace(/^言い換え例[:： ]?/, '言い換え例：').replace(/[;；]\s*$/, ''));
+      const note = e.match(/※[^]*$/);
+      if (note) parts.push(note[0].trim()
+        .replace(/原文どおり転記[、，。]?\s*/g, '')
+        .replace(/要判断[）)]?/g, '')
+        .replace(/（(?=。)/g, '')
+        .replace(/（\s*$/g, '').trim());
+      return parts.filter(Boolean).join('\n');
+    }
+    return '';
+  }
+  // Listening questions (yosou 第2部) carry the whole script in q.context
+  // ("M：…／F：…" lines, narration first, question repeated last). The UI
+  // already has a listening player (TTS + script toggle) but it only shows
+  // when q.skillCategory==='listening' && q.script, which the data mapping
+  // never set — so the script was printed in the prompt and no audio played.
+  // Parse it into player lines; [図：…] figure descriptions stay in the
+  // prompt (needed to answer, not spoken).
+  function parseListening(q) {
+    const script = [], figures = [];
+    const question = String(q.question || '').trim();
+    String(q.context || '').split('\n').forEach(raw => {
+      const line = raw.trim();
+      if (!line) return;
+      if (line.startsWith('[図')) { figures.push(line); return; }
+      const m = line.match(/^([MF])：\s*(.*)$/);
+      if (m) { script.push({ speaker: m[1], text: m[2] }); return; }
+      if (/^[123][\s　]/.test(line) && script.length) {  // 即時応答 choices, spoken by responder
+        script.push({ speaker: script[script.length - 1].speaker, text: line }); return;
+      }
+      // narration (first line ends with the question; last line repeats it)
+      const text = script.length ? line : line.replace(question, '').trim();
+      if (text) script.push({ speaker: '案内', text });
+    });
+    const chars = script.reduce((n, l) => n + l.text.length, 0);
+    return { script, figures, durationSec: Math.max(8, Math.round(chars / 6 + script.length * 0.4)) };
+  }
   async function loadBook(slug) {
     if (loaded[slug]) return loaded[slug];
     const res = await fetch('data/' + slug + '.json');
@@ -80,12 +132,16 @@
       lesson.questions = (byLesson[lesson.name] || []).map(q => {
         const opts = [], map = [];
         (q.choices || []).forEach((c, i) => { if (String(c).trim()) { opts.push(c); map.push(i); } });
-        const ctx = q.context ? '<span class="reading-context block text-hai mb-3">' + fmt(q.context) + '</span>' : '';
+        const listening = /^Listening/.test(q.type || '') ? parseListening(q) : null;
+        const ctxText = listening ? listening.figures.join('\n') : q.context;
+        const ctx = ctxText ? '<span class="reading-context block text-hai mb-3">' + fmt(ctxText) + '</span>' : '';
         return { id: q.id, prompt: ctx + fmt(q.question), options: opts.map(esc),
+                 ...(listening && listening.script.length
+                   ? { skillCategory: 'listening', script: listening.script.map(l => ({ speaker: l.speaker, text: esc(l.text) })), durationSec: listening.durationSec }
+                   : {}),
                  answerIndex: Math.max(0, map.indexOf(parseInt(q.answer, 10) - 1)),
                  translation: q.translationVi || '',
-                 explanation: [q.explanationVi,
-                               q.explanation && q.explanation !== q.explanationVi ? q.explanation : '']
+                 explanation: [q.explanationVi, cleanBookExplanation(slug, q.explanation)]
                    .filter(Boolean).join('\n\n') || (tr('answer') + (q.answerText || '')),
                  instructionVi: q.type || '' };
       });
@@ -124,7 +180,7 @@
       origStart({ mode: 'random_all' });
       const pool = [];
       booksData.forEach(b => b.lessons.forEach(l => l.questions.forEach(q => {
-        if (wrongIds.includes(q.id)) pool.push({ ...q, bookId: b.id, bookTitleShort: b.titleShort, bookTitleJp: b.titleJp, level: b.level, skillCategory: b.skillCategory, skillVi: b.skillVi, skillJp: b.skillJp, lessonId: l.id, lessonNum: l.num, lessonName: l.name, passage: null, theory: null });
+        if (wrongIds.includes(q.id)) pool.push({ ...q, bookId: b.id, bookTitleShort: b.titleShort, bookTitleJp: b.titleJp, level: b.level, skillCategory: q.skillCategory || b.skillCategory, skillVi: b.skillVi, skillJp: b.skillJp, lessonId: l.id, lessonNum: l.num, lessonName: l.name, passage: null, theory: null });
       })));
       practiceState.mode = 'wrong'; practiceState.questions = shuffleArray(pool).slice(0, 50);
       practiceState.currentIndex = 0; practiceState.score = 0; practiceState.answered = false;
@@ -147,9 +203,21 @@
   async function loadAnki() {
     if (ankiLoaded) return; ankiLoaded = true;
     const cards = [];
+    // The tettei book repeats the same word in several lessons (same reading,
+    // meaning, senses, examples and 解説); in a shuffled Anki deck those exact
+    // copies only inflate the deck, split SRS progress across ids, and can
+    // appear as an identical-meaning distractor in quiz/listening mode.
+    // Dedup on word+reading+meaning only: shinkanzen patterns that repeat
+    // with a different sense (〜をもって…) keep every card. The lesson panel
+    // reads data.cards directly and still lists each lesson as printed.
+    const seenCards = new Set();
     for (const slug of ['tettei', 'shinkanzen']) {
       const data = await loadBook(slug);
-      (data.cards || []).forEach(c => cards.push({
+      (data.cards || []).forEach(c => {
+        const key = slug + '|' + c.question + '|' + (c.reading || '') + '|' + (c.meaningVi || '');
+        if (seenCards.has(key)) return;
+        seenCards.add(key);
+        cards.push({
         id: c.id, level: slug, word: c.question, reading: c.reading || c.question,
         meaning: (c.sensesVi && c.sensesVi[0]) || c.meaningVi || '',
         meaningVi: c.meaningVi || '', hanViet: c.hanViet || '',
@@ -162,7 +230,8 @@
         importance: c.importance || '', pos: c.pos || '',
         example: (c.examples && c.examples[0] && c.examples[0].jp) || c.exampleJp || '',
         fullExample: (c.examples && c.examples[0] && c.examples[0].jp) || c.exampleJp || ''
-      }));
+        });
+      });
     }
     ankiSeedCards.length = 0; cards.forEach(c => ankiSeedCards.push(c));
     // repurpose deck pills: ALL / tettei / shinkanzen / WEAK (same styling)
