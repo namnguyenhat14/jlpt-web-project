@@ -869,6 +869,38 @@ _rep("""      const panel = document.getElementById('anki-quiz-explanation');
         panel.classList.add('hidden');
       } else if (panel && card) {""")
 
+# Listening: keep questions + choices, but no TTS player / script /
+# explanation until real audio is added later (user, 2026-12-25).
+# integration.js no longer sets q.script, and the player card is forced
+# hidden here so it can never render; answering still highlights
+# correct/wrong and nav works (explanation box hidden by the patch above).
+_rep("if (q.skillCategory === 'listening' && q.script) {",
+     "if (false) { // listening player disabled until real audio is added")
+# dead player/script functions in the supplied UI: make them no-ops too
+_rep("function toggleListeningScript() {",
+     "function toggleListeningScript() { return; // disabled: no script display")
+_rep("function startAudioPlayback() {",
+     "function startAudioPlayback() { return; // disabled: no TTS player")
+
+# Anki listening mode: no TTS (no replay button, no autoplay), no script,
+# no explanation panel (patch above). Show the word + reading and meaning
+# choices, same as text quiz, until real audio exists.
+_rep("""<button onclick="speakAnkiText('${card.word}。${card.fullExample}')" class="px-3.5 py-1.5 rounded-full bg-ai text-shiro text-xs font-bold cursor-pointer">🔊 もう一度聞く</button>""",
+     """${isListening ? '' : `<button onclick="speakAnkiText('${card.word}。${card.fullExample}')" class="px-3.5 py-1.5 rounded-full bg-ai text-shiro text-xs font-bold cursor-pointer">🔊 もう一度聞く</button>`}""")
+_rep("""            ${isListening
+              ? `<div class="text-center py-6 mb-5 bg-gofun border border-suna rounded-2xl"><div class="text-2xl font-bold text-ai mb-1">音声を聞いて意味を選んでください</div><p class="text-xs text-hai">「もう一度聞く」ボタンで再生できます</p></div>`
+              : `<div class="text-center py-6 mb-5 bg-gofun border border-suna rounded-2xl"><div class="text-3xl sm:text-4xl font-bold text-ai">${card.word}</div><div class="text-xs text-hai mt-1">${card.reading}</div></div>`
+            }""",
+     """            <div class="text-center py-6 mb-5 bg-gofun border border-suna rounded-2xl"><div class="text-3xl sm:text-4xl font-bold text-ai">${card.word}</div><div class="text-xs text-hai mt-1">${card.reading}</div></div>""")
+_rep("""                  ${isListening ? `${opt.meaning} <span class="block text-xs font-normal text-hai mt-0.5">${opt.word}</span>` : opt.meaning}""",
+     """                  ${opt.meaning}""")
+_rep("""        if (isListening) {
+          setTimeout(() => speakAnkiText(`${card.word}。${card.fullExample}`), 200);
+        }
+""",
+     """        // no TTS autoplay in Anki listening mode (real audio comes later)
+""")
+
 # scripts before </body>
 scripts = """
     <script>try { setReadingFontSize(practiceState.readingFontSize); } catch (e) {}</script>

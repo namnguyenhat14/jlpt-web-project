@@ -95,31 +95,15 @@
     }
     return '';
   }
-  // Listening questions (yosou 第2部) carry the whole script in q.context
-  // ("M：…／F：…" lines, narration first, question repeated last). The UI
-  // already has a listening player (TTS + script toggle) but it only shows
-  // when q.skillCategory==='listening' && q.script, which the data mapping
-  // never set — so the script was printed in the prompt and no audio played.
-  // Parse it into player lines; [図：…] figure descriptions stay in the
-  // prompt (needed to answer, not spoken).
-  function parseListening(q) {
-    const script = [], figures = [];
-    const question = String(q.question || '').trim();
-    String(q.context || '').split('\n').forEach(raw => {
-      const line = raw.trim();
-      if (!line) return;
-      if (line.startsWith('[図')) { figures.push(line); return; }
-      const m = line.match(/^([MF])：\s*(.*)$/);
-      if (m) { script.push({ speaker: m[1], text: m[2] }); return; }
-      if (/^[123][\s　]/.test(line) && script.length) {  // 即時応答 choices, spoken by responder
-        script.push({ speaker: script[script.length - 1].speaker, text: line }); return;
-      }
-      // narration (first line ends with the question; last line repeats it)
-      const text = script.length ? line : line.replace(question, '').trim();
-      if (text) script.push({ speaker: '案内', text });
-    });
-    const chars = script.reduce((n, l) => n + l.text.length, 0);
-    return { script, figures, durationSec: Math.max(8, Math.round(chars / 6 + script.length * 0.4)) };
+  // Listening questions (yosou 第2部): keep the question + choices only
+  // for now — no TTS player, no script display, no explanation (user,
+  // 2026-12-25; real audio will be added later). The script stays untouched
+  // in data/*.json for that future audio; here we only pull [図：…] figure
+  // descriptions out of q.context into the prompt (needed to answer).
+  function listeningFigures(q) {
+    return String(q.context || '').split('\n')
+      .map(line => line.trim())
+      .filter(line => line.startsWith('[図'));
   }
   async function loadBook(slug) {
     if (loaded[slug]) return loaded[slug];
@@ -132,18 +116,19 @@
       lesson.questions = (byLesson[lesson.name] || []).map(q => {
         const opts = [], map = [];
         (q.choices || []).forEach((c, i) => { if (String(c).trim()) { opts.push(c); map.push(i); } });
-        const listening = /^Listening/.test(q.type || '') ? parseListening(q) : null;
-        const ctxText = listening ? listening.figures.join('\n') : q.context;
+        const isListening = /^Listening/.test(q.type || '');
+        const ctxText = isListening ? listeningFigures(q).join('\n') : q.context;
         const ctx = ctxText ? '<span class="reading-context block text-hai mb-3">' + fmt(ctxText) + '</span>' : '';
         return { id: q.id, prompt: ctx + fmt(q.question), options: opts.map(esc),
-                 ...(listening && listening.script.length
-                   ? { skillCategory: 'listening', script: listening.script.map(l => ({ speaker: l.speaker, text: esc(l.text) })), durationSec: listening.durationSec }
-                   : {}),
+                 // skillCategory marks it listening (hides explanation box);
+                 // deliberately no script/durationSec, so no player renders.
+                 ...(isListening ? { skillCategory: 'listening' } : {}),
                  answerIndex: Math.max(0, map.indexOf(parseInt(q.answer, 10) - 1)),
                  answerText: q.answerText || '',
-                 translation: q.translationVi || '',
-                 explanation: [q.explanationVi, cleanBookExplanation(slug, q.explanation)]
-                   .filter(Boolean).join('\n\n') || (tr('answer') + (q.answerText || '')),
+                 translation: isListening ? '' : (q.translationVi || ''),
+                 explanation: isListening ? '' :
+                   ([q.explanationVi, cleanBookExplanation(slug, q.explanation)]
+                     .filter(Boolean).join('\n\n') || (tr('answer') + (q.answerText || ''))),
                  instructionVi: q.type || '' };
       });
     });
@@ -565,7 +550,6 @@
         else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
       walk(q.passage);
     }
-    if (Array.isArray(q.script)) q.script.forEach(l => parts.push(l.text || ''));
     (q.options || []).forEach(o => parts.push(vgStripHtml(o)));
     return { q, text: parts.join('\n'),
              bookId: q.bookId || practiceState.bookId || null,

@@ -1709,7 +1709,7 @@
       const listeningCard = document.getElementById('listening-player-card');
       const standardMainEl = document.getElementById('practice-standard-main');
       const optionsContainer = document.getElementById('question-options');
-      if (q.skillCategory === 'listening' && q.script) {
+      if (false) { // listening player disabled until real audio is added
         listeningCard.classList.remove('hidden');
         if (standardMainEl) standardMainEl.classList.add('listening-compact-mode');
         optionsContainer.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3';
@@ -2176,7 +2176,7 @@
       `).join('');
     }
 
-    function toggleListeningScript() {
+    function toggleListeningScript() { return; // disabled: no script display
       practiceState.scriptVisible = !practiceState.scriptVisible;
       const box = document.getElementById('listening-script-box');
       const btn = document.getElementById('script-toggle-btn');
@@ -2222,7 +2222,7 @@
       }
     }
 
-    function startAudioPlayback() {
+    function startAudioPlayback() { return; // disabled: no TTS player
       const q = practiceState.questions[practiceState.currentIndex];
       if (!q || !q.script) return;
       practiceState.isAudioPlaying = true;
@@ -2736,16 +2736,13 @@
           <div class="bg-shiro border border-suna rounded-3xl p-6 sm:p-10 shadow-washi">
             <div class="flex items-center justify-between mb-5">
               <span class="px-2.5 py-0.5 rounded-full bg-sakuraLight text-ai text-xs font-bold border border-sakura">${card.level} · ${isListening ? '聴解チェック' : '4択クイズ'}</span>
-              <button onclick="speakAnkiText('${card.word}。${card.fullExample}')" class="px-3.5 py-1.5 rounded-full bg-ai text-shiro text-xs font-bold cursor-pointer">🔊 もう一度聞く</button>
+              ${isListening ? '' : `<button onclick="speakAnkiText('${card.word}。${card.fullExample}')" class="px-3.5 py-1.5 rounded-full bg-ai text-shiro text-xs font-bold cursor-pointer">🔊 もう一度聞く</button>`}
             </div>
-            ${isListening
-              ? `<div class="text-center py-6 mb-5 bg-gofun border border-suna rounded-2xl"><div class="text-2xl font-bold text-ai mb-1">音声を聞いて意味を選んでください</div><p class="text-xs text-hai">「もう一度聞く」ボタンで再生できます</p></div>`
-              : `<div class="text-center py-6 mb-5 bg-gofun border border-suna rounded-2xl"><div class="text-3xl sm:text-4xl font-bold text-ai">${card.word}</div><div class="text-xs text-hai mt-1">${card.reading}</div></div>`
-            }
+            <div class="text-center py-6 mb-5 bg-gofun border border-suna rounded-2xl"><div class="text-3xl sm:text-4xl font-bold text-ai">${card.word}</div><div class="text-xs text-hai mt-1">${card.reading}</div></div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="anki-quiz-options">
               ${options.map(opt => `
                 <button onclick="answerAnkiQuiz('${opt.id}', '${card.id}', this)" class="p-4 rounded-xl bg-gofun hover:bg-washiWarm border border-suna text-left text-sm font-bold text-sumi transition-all cursor-pointer">
-                  ${isListening ? `${opt.meaning} <span class="block text-xs font-normal text-hai mt-0.5">${opt.word}</span>` : opt.meaning}
+                  ${opt.meaning}
                 </button>
               `).join('')}
             </div>
@@ -2755,9 +2752,7 @@
             </div>
           </div>
         `;
-        if (isListening) {
-          setTimeout(() => speakAnkiText(`${card.word}。${card.fullExample}`), 200);
-        }
+        // no TTS autoplay in Anki listening mode (real audio comes later)
       }
     }
 
