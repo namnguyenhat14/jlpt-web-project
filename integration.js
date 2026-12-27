@@ -138,17 +138,72 @@
   }
   function refreshLessonStatus(book) {
     book.lessons.forEach(l => {
-      if (!l.questions.length) return;
-      const done = l.questions.filter(q => progress[q.id]).length;
-      const right = l.questions.filter(q => progress[q.id] && progress[q.id].correct).length;
-      l.status = done === 0 ? 'not-started' : (right === l.questions.length ? 'done' : 'in-progress');
+      // Before a book's data file loads, l.questions is empty; fall back
+      // to the lesson's qids (baked into booksData) so home book cards
+      // and openBookDirectly reflect saved progress on first load too.
+      const ids = l.questions.length ? l.questions.map(q => q.id) : (l.qids || []);
+      if (!ids.length) return;
+      const done = ids.filter(id => progress[id]).length;
+      const right = ids.filter(id => progress[id] && progress[id].correct).length;
+      l.status = done === 0 ? 'not-started' : (right === ids.length ? 'done' : 'in-progress');
     });
   }
+  // Anki SRS entries share the progress store (cloud sync) under an
+  // 'anki:' prefix; shinkanzen grammar cards recorded before the prefix
+  // are recognisable by their G ids. Neither is a solved quiz question,
+  // so stats and review-wrong must exclude them.
+  const isAnkiProgress = id => id.startsWith('anki:') || /^shinkanzen:G/.test(id);
   function refreshStats() {
-    const items = Object.values(progress);
-    totalSolvedCount = items.length;
-    const el = document.getElementById('stat-total-solved');
-    if (el) el.textContent = totalSolvedCount;
+    const entries = Object.entries(progress);
+    const quiz = entries.filter(([id]) => !isAnkiProgress(id));
+    const ankiWeak = entries.filter(([id, p]) => isAnkiProgress(id) && !p.correct).length;
+    const solved = quiz.length;
+    const correct = quiz.filter(([, p]) => p.correct).length;
+    const wrong = solved - correct;
+    totalSolvedCount = solved;
+    const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+    const vi = lang() === 'vi';
+    // local-day activity from each item's last_seen (the only timestamp
+    // progress keeps): streak ending today/yesterday, active days,
+    // last-7-days count, and this week's Mon-Sun bars.
+    const dayKey = d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    const days = new Set(), weekCounts = [0, 0, 0, 0, 0, 0, 0];
+    const now = new Date();
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    let last7 = 0;
+    quiz.forEach(([, p]) => {
+      const d = new Date(p.last_seen);
+      if (isNaN(d)) return;
+      days.add(dayKey(d));
+      if (now - d < 7 * 864e5) last7++;
+      const idx = Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - monday) / 864e5);
+      if (idx >= 0 && idx < 7) weekCounts[idx]++;
+    });
+    let streak = 0;
+    const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (!days.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+    while (days.has(dayKey(cursor))) { streak++; cursor.setDate(cursor.getDate() - 1); }
+    set('stat-total-solved', solved);
+    set('stat-streak', streak);
+    set('stat-streak-note', vi ? 'Hoạt động ' + days.size + ' ngày' : '活動 ' + days.size + '日');
+    set('stat-solved-note', vi ? '7 ngày qua +' + last7 : '7日間 +' + last7);
+    set('stat-accuracy', solved ? Math.round(correct / solved * 100) + '%' : '—');
+    set('stat-accuracy-note', vi ? 'Đúng ' + correct + ' câu' : '正解 ' + correct + '問');
+    set('stat-review-waiting', wrong);
+    set('stat-review-note', vi ? 'Anki yếu ' + ankiWeak + ' thẻ' : 'Anki 弱点 ' + ankiWeak + '枚');
+    const weekly = document.getElementById('stat-weekly');
+    if (weekly) {
+      const max = Math.max(...weekCounts);
+      [...weekly.children].forEach((col, i) => {
+        const bar = col.firstElementChild;
+        if (!bar) return;
+        const n = weekCounts[i];
+        bar.className = 'w-full h-8 rounded-md ' + (n === 0
+          ? 'bg-gofun border border-suna/30'
+          : n === max ? 'bg-sakura' : n / max > 0.66 ? 'bg-ai' : n / max > 0.33 ? 'bg-ai/60' : 'bg-ai/20');
+        bar.title = String(n);
+      });
+    }
     booksData.forEach(refreshLessonStatus);
     if (typeof renderBooks === 'function' && !document.getElementById('home-view').classList.contains('hidden')) renderBooks();
   }
@@ -161,13 +216,15 @@
       else if (opts.bookId) await loadBook(opts.bookId);
     } catch (e) { showToast(tr('loadFail')); return; }
     if (opts.mode === 'wrong') {
-      const wrongIds = Object.keys(progress).filter(id => !progress[id].correct);
-      if (!wrongIds.length) { showToast(tr('noWrong')); return; }
-      origStart({ mode: 'random_all' });
+      const wrongIds = Object.keys(progress).filter(id => !progress[id].correct && !isAnkiProgress(id));
       const pool = [];
       booksData.forEach(b => b.lessons.forEach(l => l.questions.forEach(q => {
         if (wrongIds.includes(q.id)) pool.push({ ...q, bookId: b.id, bookTitleShort: b.titleShort, bookTitleJp: b.titleJp, level: b.level, skillCategory: q.skillCategory || b.skillCategory, skillVi: b.skillVi, skillJp: b.skillJp, lessonId: l.id, lessonNum: l.num, lessonName: l.name, passage: null, theory: null });
       })));
+      // No wrong quiz questions (e.g. only weak Anki cards): say so
+      // instead of opening an empty practice view.
+      if (!pool.length) { showToast(tr('noWrong')); return; }
+      origStart({ mode: 'random_all' });
       practiceState.mode = 'wrong'; practiceState.questions = shuffleArray(pool).slice(0, 50);
       practiceState.currentIndex = 0; practiceState.score = 0; practiceState.answered = false;
       practiceState.selectedOptionIndex = null; practiceState.answers = [];
@@ -234,8 +291,9 @@
   window.saveAnkiSrs = function () {
     origSaveSrs();
     Object.entries(ankiSrsMap).forEach(([id, v]) => {
-      if (!progress[id] || progress[id].correct !== (v.status === 'mastered'))
-        record(id, id.split(':')[0], v.status === 'mastered');
+      const key = 'anki:' + id;
+      if (!progress[key] || progress[key].correct !== (v.status === 'mastered'))
+        record(key, id.split(':')[0], v.status === 'mastered');
     });
   };
 
@@ -344,6 +402,7 @@
     const closeBtn = document.getElementById('vg-close-btn');
     if (closeBtn) closeBtn.setAttribute('aria-label', tr('close'));
     if (vgOpen) vgRender();
+    refreshStats();
   }
   const origSetLanguage = window.setLanguage;
   if (typeof origSetLanguage === 'function') {

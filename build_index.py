@@ -20,10 +20,14 @@ for slug, meta in META.items():
     lessons, seen = [], {}
     for q in data["quiz"]:
         if q["lesson"] not in seen:
+            # qids let the home book cards show real lesson status on first
+            # load, before any book data file is fetched (questions stay
+            # lazy); without them every book read "not started" on open.
             seen[q["lesson"]] = {"id": f"{slug}::{q['lesson']}", "num": q["lesson"], "name": q["lesson"],
-                                 "status": "not-started", "theory": None, "questions": [], "qcount": 0}
+                                 "status": "not-started", "theory": None, "questions": [], "qcount": 0, "qids": []}
             lessons.append(seen[q["lesson"]])
         seen[q["lesson"]]["qcount"] += 1
+        seen[q["lesson"]]["qids"].append(q["id"])
     books.append({"id": slug, "level": "N1", "hasTheory": False, "lessons": lessons, **meta})
 
 # replace sample booksData array (const booksData = [ ... ]; before let currentLang)
@@ -34,10 +38,203 @@ html = html[:start] + shell + html[end:]
 
 # neutral demo session/stats
 html = html.replace("let totalSolvedCount = 148;", "let totalSolvedCount = 0;")
-html = re.sub(r"let activeSession = \{.*?\n    \};",
-  "let activeSession = { bookId:'tettei', lessonId:null, mode:'lesson', bookTitle:'徹底トレーニング N1 文字・語彙', lessonTitle:'', level:'N1', skillVi:'Từ vựng', skillJp:'文字・語彙', done:0, total:0, timeVi:'', timeJp:'' };",
-  html, count=1, flags=re.S)
+# Continue card: the sample session (新完全マスター 第1課, 1/4, 2時間前 in the
+# static HTML, then a default 徹底トレーニング 0/0 after load) showed to
+# everyone, and a real unfinished session was lost on reload because it
+# lived only in memory. Restore only a validated saved session from
+# localStorage; with none, updateSessionUI() shows the empty banner.
+SESSION_JS = """let sessionDismissed = false;
+    let activeSession = (() => {
+      try {
+        const s = JSON.parse(localStorage.getItem('n1_active_session_v1') || 'null');
+        if (!s || typeof s !== 'object') return null;
+        if (!['lesson', 'random_book', 'random_all', 'wrong'].includes(s.mode)) return null;
+        if (!(s.total > 0) || !(s.done >= 0) || s.done >= s.total) return null;
+        if (s.mode === 'lesson' || s.mode === 'random_book') {
+          const book = booksData.find(b => b.id === s.bookId);
+          if (!book) return null;
+          if (s.mode === 'lesson' && !book.lessons.some(l => l.id === s.lessonId)) return null;
+        }
+        return s;
+      } catch (e) { return null; }
+    })();
+    function persistActiveSession() {
+      try {
+        if (activeSession) localStorage.setItem('n1_active_session_v1', JSON.stringify(activeSession));
+        else localStorage.removeItem('n1_active_session_v1');
+      } catch (e) {}
+    }
+    function sessionTimeLabel() {
+      if (!activeSession || !activeSession.savedAt) {
+        return currentLang === 'jp' ? (activeSession?.timeJp || '') : (activeSession?.timeVi || '');
+      }
+      const mins = Math.max(0, Math.floor((Date.now() - activeSession.savedAt) / 60000));
+      if (mins < 60) return currentLang === 'jp' ? 'たった今' : 'Vừa xong';
+      const hours = Math.floor(mins / 60);
+      if (hours < 24) return currentLang === 'jp' ? hours + '時間前' : hours + ' giờ trước';
+      const days = Math.floor(hours / 24);
+      return currentLang === 'jp' ? days + '日前' : days + ' ngày trước';
+    }"""
+html, _n = re.subn(r"let activeSession = \{.*?\n    \};", lambda m: SESSION_JS,
+                   html, count=1, flags=re.S)
+assert _n == 1
 html = html.replace('<span id="stat-total-solved">148</span>', '<span id="stat-total-solved">0</span>')
+
+# stats drawer: sample numbers (streak 5, accuracy 78%, 32 lessons, weekly
+# bars, +24/+6% notes) must not show as the learner's record. Give every
+# value/note an id and neutral placeholder; integration.js refreshStats()
+# fills them from real progress. Layout/fonts/colours unchanged. The 4th
+# card becomes 復習待ち (wrong questions waiting), which progress can
+# actually derive, instead of completed lessons, which it cannot.
+for _old, _new in [
+    ('>5 <span class="text-xs font-sansUi font-normal text-hai" data-i18n="statDays">',
+     '><span id="stat-streak">0</span> <span class="text-xs font-sansUi font-normal text-hai" data-i18n="statDays">'),
+    ('<p class="text-[11px] text-hai mt-1" data-i18n="statStreakNote">最長 14日</p>',
+     '<p class="text-[11px] text-hai mt-1" id="stat-streak-note">—</p>'),
+    ('<p class="text-[11px] text-hai mt-1" data-i18n="statSolvedNote">7日間 +24</p>',
+     '<p class="text-[11px] text-hai mt-1" id="stat-solved-note">—</p>'),
+    ('<div class="font-serifJp text-2xl font-bold text-sumi">78%</div>',
+     '<div class="font-serifJp text-2xl font-bold text-sumi" id="stat-accuracy">—</div>'),
+    ('<p class="text-[11px] text-hai mt-1" data-i18n="statAccuracyNote">前週比 +6%</p>',
+     '<p class="text-[11px] text-hai mt-1" id="stat-accuracy-note">—</p>'),
+    ('>32 <span class="text-xs font-sansUi font-normal text-hai" data-i18n="statLessons">',
+     '><span id="stat-review-waiting">0</span> <span class="text-xs font-sansUi font-normal text-hai" data-i18n="statLessons">'),
+    ('<p class="text-[11px] text-hai mt-1" data-i18n="statMasteredNote">文法 20 · 語彙 12</p>',
+     '<p class="text-[11px] text-hai mt-1" id="stat-review-note">—</p>'),
+    ("statMasteredLabel: '完了単元',", "statMasteredLabel: '復習待ち',"),
+    ("statLessons: '課',", "statLessons: '問',"),
+    ("statMasteredLabel: 'Hoàn thành',", "statMasteredLabel: 'Chờ ôn lại',"),
+    ("statLessons: 'bài',", "statLessons: 'câu',"),
+    ('<div class="grid grid-cols-7 gap-2 text-center">',
+     '<div class="grid grid-cols-7 gap-2 text-center" id="stat-weekly">'),
+]:
+    assert html.count(_old) == 1, _old
+    html = html.replace(_old, _new)
+
+# Continue card wiring (see SESSION_JS above): static sample text hidden
+# and neutralised so it never flashes, visibility driven by the real
+# session, dismiss/restore respected across language toggles, the session
+# persisted when leaving practice unfinished and cleared when that same
+# session is completed. Layout/fonts/colours unchanged.
+for _old, _new in [
+    ('<div id="active-session-card" class="relative max-w-[960px]',
+     '<div id="active-session-card" class="hidden relative max-w-[960px]'),
+    ('<div id="empty-session-banner" class="hidden max-w-[960px]',
+     '<div id="empty-session-banner" class="max-w-[960px]'),
+    ('<button onclick="restoreSession()" class="text-xs font-semibold',
+     '<button onclick="restoreSession()" class="hidden text-xs font-semibold'),
+    ('<span id="session-time" class="text-[11px] font-medium text-hai">2時間前</span>',
+     '<span id="session-time" class="text-[11px] font-medium text-hai"></span>'),
+    ('<span id="session-progress-text">1/4 問解答済み</span>',
+     '<span id="session-progress-text">0/0</span>'),
+    ('<span id="session-progress-percent" class="font-semibold text-ai">25%</span>',
+     '<span id="session-progress-percent" class="font-semibold text-ai">0%</span>'),
+    ('<div id="session-progress-bar" class="h-full bg-sakura rounded-full transition-all duration-500" style="width: 25%;">',
+     '<div id="session-progress-bar" class="h-full bg-sakura rounded-full transition-all duration-500" style="width: 0%;">'),
+    ("""    function updateSessionUI() {
+      const t = i18n[currentLang];
+      const skill = currentLang === 'jp' ? activeSession.skillJp : activeSession.skillVi;
+      const time = currentLang === 'jp' ? activeSession.timeJp : activeSession.timeVi;""",
+     """    function updateSessionUI() {
+      const card = document.getElementById('active-session-card');
+      const banner = document.getElementById('empty-session-banner');
+      if (!activeSession || sessionDismissed) {
+        card.classList.add('hidden');
+        banner.classList.remove('hidden');
+        const restoreBtn = banner.querySelector('button');
+        if (restoreBtn) restoreBtn.classList.toggle('hidden', !activeSession);
+        return;
+      }
+      card.classList.remove('hidden');
+      banner.classList.add('hidden');
+      const t = i18n[currentLang];
+      const skill = currentLang === 'jp' ? activeSession.skillJp : activeSession.skillVi;
+      const time = sessionTimeLabel();"""),
+    ("""    function dismissSession() {
+      document.getElementById('active-session-card').classList.add('hidden');
+      document.getElementById('empty-session-banner').classList.remove('hidden');
+      showToast(currentLang === 'jp' ? '非表示にしました' : 'Đã ẩn');
+    }
+
+    function restoreSession() {
+      document.getElementById('active-session-card').classList.remove('hidden');
+      document.getElementById('empty-session-banner').classList.add('hidden');
+    }""",
+     """    function dismissSession() {
+      sessionDismissed = true;
+      updateSessionUI();
+      showToast(currentLang === 'jp' ? '非表示にしました' : 'Đã ẩn');
+    }
+
+    function restoreSession() {
+      if (!activeSession) return;
+      sessionDismissed = false;
+      updateSessionUI();
+    }"""),
+    ("""    function resumeActiveSession() {
+      startPractice({""",
+     """    function resumeActiveSession() {
+      if (!activeSession) return;
+      startPractice({"""),
+    # lesson num already equals the lesson name in the real book shells,
+    # so "num: name" printed the same title twice on the card
+    ("lessonTitle: `${lesson.num}: ${lesson.name}`,",
+     "lessonTitle: lesson.name,"),
+    # exiting wrong-answer review used to fall into the random_all branch
+    # and mislabel the card; keep it as its own resumable mode
+    ("""        } else {
+          activeSession = {
+            bookId: null,
+            lessonId: null,
+            mode: 'random_all',""",
+     """        } else if (practiceState.mode === 'wrong') {
+          activeSession = {
+            bookId: null,
+            lessonId: null,
+            mode: 'wrong',
+            bookTitle: '間違えた問題 · Ôn câu sai',
+            lessonTitle: '',
+            level: 'N1',
+            skillVi: 'Ôn câu sai',
+            skillJp: '復習',
+            done: doneCount,
+            total: total,
+            timeVi: 'Vừa xong',
+            timeJp: 'たった今'
+          };
+        } else {
+          activeSession = {
+            bookId: null,
+            lessonId: null,
+            mode: 'random_all',"""),
+    ("""        updateSessionUI();
+        restoreSession();
+      }
+""",
+     """        activeSession.savedAt = Date.now();
+        sessionDismissed = false;
+        persistActiveSession();
+        updateSessionUI();
+      } else if (total > 0 && activeSession &&
+                 activeSession.mode === practiceState.mode &&
+                 (activeSession.bookId || null) === (practiceState.bookId || null) &&
+                 (activeSession.lessonId || null) === (practiceState.lessonId || null)) {
+        // that same session just finished: no longer anything to resume
+        activeSession = null;
+        persistActiveSession();
+        updateSessionUI();
+      }
+"""),
+]:
+    assert html.count(_old) == 1, _old[:80]
+    html = html.replace(_old, _new)
+# sample book/lesson titles inside the (now hidden) card
+html, _n = re.subn(r'(<h2 id="session-book-title"[^>]*>).*?(</h2>)',
+                   r'\1\2', html, count=1, flags=re.S)
+assert _n == 1
+html, _n = re.subn(r'(<p id="session-lesson-title"[^>]*>).*?(</p>)',
+                   r'\1\2', html, count=1, flags=re.S)
+assert _n == 1
 
 # vocab skill filter pill (same classes as siblings)
 pill = """<button onclick="filterSkills('vocab')" data-skill="vocab" class="skill-pill px-3 py-1 rounded-lg text-xs font-medium bg-shiro text-hai hover:text-sumi border border-suna transition-all cursor-pointer shrink-0">語彙</button>
@@ -900,6 +1097,24 @@ _rep("""        if (isListening) {
 """,
      """        // no TTS autoplay in Anki listening mode (real audio comes later)
 """)
+
+# Lesson status is progress-derived (integration.js refreshLessonStatus:
+# 'done' only when every question in the lesson is correct, recomputed on
+# every answer and on load). The sample UI also forced status='done' in
+# showSessionSummary(), so finishing a lesson with wrong/skipped questions
+# counted it as finished on the home card (and skipped it in
+# openBookDirectly) until a reload flipped it back to in-progress.
+_rep("""        const lessonIdx = book.lessons.findIndex(l => l.id === practiceState.lessonId);
+        if (lessonIdx !== -1) book.lessons[lessonIdx].status = 'done';
+        if (lessonIdx + 1 < book.lessons.length) nextLessonBtn.classList.remove('hidden');""",
+     """        const lessonIdx = book.lessons.findIndex(l => l.id === practiceState.lessonId);
+        // Lesson status comes from saved progress (integration.js
+        // refreshLessonStatus on every answer: 'done' only when every
+        // question is correct). Reaching this summary — with wrong or
+        // skipped questions — must not mark the lesson done; that made
+        // the home card count it as finished until the next reload
+        // recomputed it back to in-progress.
+        if (lessonIdx + 1 < book.lessons.length) nextLessonBtn.classList.remove('hidden');""")
 
 # scripts before </body>
 scripts = """
